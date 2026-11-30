@@ -189,6 +189,12 @@ OpenSandbox 的 `configuration_valid` 只表示本机文件通过离线校验，
 `[[servers.applications]]` 表。同一应用部署在多台服务器时，分别登记在各服务器下。
 配置仅记录密钥路径或凭据引用，禁止保存私钥正文。新增、迁移或下线应用时同步维护清单。
 
+### Dokploy Compose 应用标识
+
+清单的 `deployment_id` 可能是部署名称，会与 Compose 项目名或容器名称一致。调用 Dokploy `compose.one` 时，使用应用详情页 `/services/compose/<composeId>` 最后一段的 API 标识。用部署名称查询返回 `404`，需要先核对标识类型，再判断访问权限。
+
+2026-11-30 在已登记的 Dokploy 实例核验。CLI 0.30.7 直接把参数放进 GET 的 `input`，即使用正确的 `composeId` 仍返回 `400`。同一 API Key 调用 `GET /api/trpc/compose.one`，将 `{"json":{"composeId":"<COMPOSE_ID>"}}` URL 编码后作为 `input`，返回 `200`。凭据只通过 `x-api-key` 请求头传给已登记的实例，响应中的 Environment 可能含敏感配置。
+
 ## 可读格式与维护流程
 
 服务器清单保持 TOML schema v1，采用三级视觉层次：
