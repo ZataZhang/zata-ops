@@ -246,6 +246,7 @@ services:
       context: ../deploy/keycloak
     image: zata-ops-keycloak:local
     container_name: test-keycloak
+    entrypoint: ["/bin/bash", "/opt/keycloak/validate-realms.sh"]
     command: ["start-dev", "--import-realm"]
     depends_on:
       - mailpit
@@ -256,10 +257,13 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_REALM: dewell-local
       KC_REALM_DISPLAY_NAME: dewell local
-      KC_SPI_ADMIN__ALLOWED_SYSTEM_VARIABLES: KC_REALM,KC_REALM_DISPLAY_NAME
+      KC_ADMIN_REALM: dewell-admin-local
+      KC_ADMIN_REALM_DISPLAY_NAME: Platform admin local
+      KC_SPI_ADMIN__ALLOWED_SYSTEM_VARIABLES: KC_REALM,KC_REALM_DISPLAY_NAME,KC_ADMIN_REALM,KC_ADMIN_REALM_DISPLAY_NAME
       KC_SHARED_OTP_HMAC_SECRET: local-dev-only-otp-hmac-secret-0123456789
     volumes:
       - ../deploy/keycloak/realm/realm.json:/opt/keycloak/data/import/dewell-local-realm.json:ro
+      - ../deploy/keycloak/realm/admin-realm.json:/opt/keycloak/data/import/dewell-admin-local-realm.json:ro
       - ../deploy/keycloak/realm/user-profile.json:/opt/keycloak/data/user-profile.json:ro
     restart: unless-stopped
 

@@ -1,0 +1,20 @@
+{
+  "clientId": "example-admin",
+  "name": "Example platform admin",
+  "protocol": "openid-connect",
+  "enabled": true,
+  "publicClient": false,
+  "standardFlowEnabled": true,
+  "implicitFlowEnabled": false,
+  "directAccessGrantsEnabled": false,
+  "serviceAccountsEnabled": false,
+  "fullScopeAllowed": false,
+  "redirectUris": ["https://admin.example.com/api/auth/admin/oidc/callback"],
+  "webOrigins": [],
+  "attributes": {
+    "pkce.code.challenge.method": "S256",
+    "post.logout.redirect.uris": "https://admin.example.com/sign-in"
+  },
+  "defaultClientScopes": ["profile", "email"],
+  "optionalClientScopes": []
+}

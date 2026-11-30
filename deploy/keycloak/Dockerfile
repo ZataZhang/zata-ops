@@ -14,3 +14,4 @@ RUN /opt/keycloak/bin/kc.sh build
 
 FROM quay.io/keycloak/keycloak:${KC_VERSION}
 COPY --from=keycloak-build /opt/keycloak/ /opt/keycloak/
+COPY validate-realms.sh /opt/keycloak/validate-realms.sh

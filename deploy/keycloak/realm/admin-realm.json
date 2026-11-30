@@ -1,0 +1,34 @@
+{
+  "realm": "${KC_ADMIN_REALM}",
+  "displayName": "${KC_ADMIN_REALM_DISPLAY_NAME}",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "passwordPolicy": "length(14)",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
+  "identityProviders": [],
+  "clients": [
+    {"clientId": "admin-cli", "enabled": false, "protocol": "openid-connect", "directAccessGrantsEnabled": false}
+  ],
+  "browserFlow": "platform-admin-browser",
+  "authenticationFlows": [
+    {
+      "alias": "platform-admin-browser",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {"authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10, "authenticatorFlow": false},
+        {"authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20, "authenticatorFlow": false}
+      ]
+    }
+  ]
+}

@@ -43,6 +43,7 @@ services:
     image: zata-ops-keycloak:${KC_VERSION:-26.8.2}
     container_name: zata-ops-keycloak
     # realm 已存在时导入会被跳过，因此 realm/realm.json 只用于首次创建和从零重建。
+    entrypoint: ["/bin/bash", "/opt/keycloak/validate-realms.sh"]
     command: ["start", "--import-realm"]
     environment:
       KC_DB: postgres
@@ -60,7 +61,11 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:?Set KC_BOOTSTRAP_ADMIN_USERNAME in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?Set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
       KC_REALM: ${KC_REALM:?Set KC_REALM in .env}
-      KC_SPI_ADMIN__ALLOWED_SYSTEM_VARIABLES: KC_REALM,KC_REALM_DISPLAY_NAME
+      KC_ADMIN_REALM: ${KC_ADMIN_REALM:?Set KC_ADMIN_REALM in .env}
+      KC_ADMIN_REALM_DISPLAY_NAME: ${KC_ADMIN_REALM_DISPLAY_NAME:-${KC_ADMIN_REALM}}
+      KC_TEST_REALM: ${KC_TEST_REALM:-}
+      KC_TEST_ADMIN_REALM: ${KC_TEST_ADMIN_REALM:-}
+      KC_SPI_ADMIN__ALLOWED_SYSTEM_VARIABLES: KC_REALM,KC_REALM_DISPLAY_NAME,KC_ADMIN_REALM,KC_ADMIN_REALM_DISPLAY_NAME
       # 登录页标题，不填时与 realm 名相同。
       KC_REALM_DISPLAY_NAME: ${KC_REALM_DISPLAY_NAME:-${KC_REALM}}
       KC_SHARED_OTP_HMAC_SECRET: ${KC_SHARED_OTP_HMAC_SECRET:?Set KC_SHARED_OTP_HMAC_SECRET in .env}
@@ -75,6 +80,7 @@ services:
     volumes:
       # Keycloak 要求导入文件名为 <realm>-realm.json，因此按 KC_REALM 命名挂载目标。
       - ./realm/realm.json:/opt/keycloak/data/import/${KC_REALM:?Set KC_REALM in .env}-realm.json:ro
+      - ./realm/admin-realm.json:/opt/keycloak/data/import/${KC_ADMIN_REALM:?Set KC_ADMIN_REALM in .env}-realm.json:ro
     depends_on:
       keycloak-db:
         condition: service_healthy
@@ -96,10 +102,10 @@ services:
       traefik.http.routers.zauth-http.rule: "Host(`${KC_PUBLIC_HOST}`)"
       traefik.http.routers.zauth-http.middlewares: zauth-https-redirect
       traefik.http.routers.zauth-http.service: zauth
-      # KC_TEST_REALM 可选：同一实例上的测试 realm 也对公网放行；未设置时与主 realm 规则相同。
-      # 公网只放行业务 realm 与静态资源；master realm、/admin/、管理端口 9000 均不经过代理。
+      # 两个可选测试 realm 为空时分别回退到对应正式 realm。
+      # 公网只放行登记的 realm 与静态资源；master realm、/admin/、管理端口 9000 均不经过代理。
       traefik.http.routers.zauth.entrypoints: websecure
-      traefik.http.routers.zauth.rule: "Host(`${KC_PUBLIC_HOST}`) && (PathPrefix(`/realms/${KC_REALM:?Set KC_REALM in .env}/`) || PathPrefix(`/realms/${KC_TEST_REALM:-${KC_REALM:?Set KC_REALM in .env}}/`) || PathPrefix(`/resources/`))"
+      traefik.http.routers.zauth.rule: "Host(`${KC_PUBLIC_HOST}`) && (PathPrefix(`/realms/${KC_REALM:?Set KC_REALM in .env}/`) || PathPrefix(`/realms/${KC_TEST_REALM:-${KC_REALM:?Set KC_REALM in .env}}/`) || PathPrefix(`/realms/${KC_ADMIN_REALM:?Set KC_ADMIN_REALM in .env}/`) || PathPrefix(`/realms/${KC_TEST_ADMIN_REALM:-${KC_ADMIN_REALM:?Set KC_ADMIN_REALM in .env}}/`) || PathPrefix(`/resources/`)) && !PathPrefix(`/realms/master/`)"
       traefik.http.routers.zauth.tls: "true"
       traefik.http.routers.zauth.tls.certresolver: letsencrypt
       traefik.http.routers.zauth.service: zauth

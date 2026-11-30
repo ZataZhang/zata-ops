@@ -15,6 +15,8 @@ applications already issued keep working.
 | `compose.dokploy.yaml` | Host whose 80/443 is managed by Dokploy (`dokploy-network`). |
 | `.env.example` | Variables shared by both compose files. No real values. |
 | `realm/realm.json` | Business realm (name from `KC_REALM`), shared login flow, email settings and team groups. |
+| `realm/admin-realm.json` | Platform administrator realm using password and required TOTP. |
+| `realm/clients/platform-admin.json` | Confidential client template for each application’s platform portal. |
 | `realm/clients/freshai-user.json` | FreshAI user client template with verified phone claim mappers. |
 | `providers/shared-otp-authenticator/` | Versioned password/email-code/SMS-code authenticator and neutral shared login theme. |
 
@@ -29,7 +31,7 @@ The design notes and the per-application onboarding steps live in
 - `KC_PUBLIC_HOST` is a bare hostname such as `auth.example.com`. Its DNS
   record must point to the server. Keycloak uses `https://<KC_PUBLIC_HOST>`
   as its public URL; TLS terminates at Traefik.
-- Traefik routes only `/realms/<KC_REALM>/` and `/resources/`. The master
+- Traefik routes the exact business and platform realm prefixes, optional test realm prefixes, and `/resources/`. The master
   realm, `/admin/`, and the management port `9000` (`/health`, `/metrics`) are
   never routed. This follows the Keycloak reverse proxy guide.
 - The admin console binds to `127.0.0.1:${KC_ADMIN_LOCAL_PORT:-18180}` and is
@@ -109,14 +111,14 @@ that user, and delete the bootstrap admin.
 ## Realm configuration
 
 Keycloak requires an import file to be named `<realm>-realm.json`, so the
-compose files mount `realm/realm.json` as `${KC_REALM}-realm.json`.
+compose files mount the business and platform templates using `${KC_REALM}-realm.json` and `${KC_ADMIN_REALM}-realm.json`.
 `--import-realm` imports it only when the realm does not exist yet:
 on later starts the log shows that the import was skipped. The file is
 therefore the source for creating the realm from scratch, not a sync tool.
 `${...}` placeholders in the file resolve from the container environment at
 import time only; an unset variable stays literal. Keycloak restricts realm
 placeholders to names in `KC_SPI_ADMIN__ALLOWED_SYSTEM_VARIABLES`; both compose
-files allow only the realm name and display name.
+files allow both realm names and display names.
 
 SMTP is not part of the file or the container environment. A running realm
 does not resolve `${...}` in its SMTP settings, and the Admin API rejects them
@@ -129,7 +131,7 @@ place, not in the deployment environment.
 
 For a change to a running realm (new client, new team group, new role):
 
-1. Change `realm/realm.json` and review it in a pull request.
+1. Change the matching realm template and review it in a pull request.
 2. Apply the same change to the running realm with `kcadm.sh` inside the
    container, for example:
 
@@ -237,25 +239,20 @@ until the new version has served logins.
 Develop against a local Keycloak, never against a shared realm:
 
 ```bash
-just keycloak-local http://localhost:3000   # app URL; defaults to http://localhost:3000
+just keycloak-local http://localhost:3000 http://localhost:3001  # public and admin URLs
 just keycloak-local-down                    # remove only these two containers and their data
 ```
 
 The `keycloak` and `mailpit` services in `local/docker-compose.testing.yml` (the
 local testing stack, project `zata-ops`) build the same image and import the same
-`realm/realm.json` as realm `dewell-local`, next to a Mailpit inbox
+business and platform templates as `dewell-local` and `dewell-admin-local`, next to a Mailpit inbox
 (`http://127.0.0.1:8025/`) that receives every email code; both bind to loopback
 only. `scripts/keycloak/local_setup.sh` then points SMTP at Mailpit, applies `user-profile.json`, registers the bind actions and creates a
-`freshai` client for the app URL, and prints the `USER_OIDC_*` values to use.
+`freshai` client for the public app URL. It also creates the `freshai-admin` client using the admin URL and prints both OIDC settings groups.
 The admin account (`admin`/`admin`) and client secret are fixed development
 values bound to `127.0.0.1`; SMS is not configured locally, so use email codes.
 
-The shared test environment uses its own realm on the production instance (for
-example `test-dewell`), created from the same templates. Users, clients and
-settings are isolated from production; the image, provider and themes are not,
-so verify Keycloak changes locally before deploying. Set `KC_TEST_REALM` so
-Traefik also exposes `/realms/<test realm>/`. A test realm sends real SMS
-through the shared provider credentials.
+The shared test environment uses a separate business realm and platform realm created from the same templates. Users, clients, and settings are isolated from production. The instance, image, provider, and themes are shared. Set `KC_TEST_REALM` and `KC_TEST_ADMIN_REALM` to expose their exact paths. A business test realm sends real SMS through the shared provider credentials.
 
 ## Contact binding actions
 
@@ -328,3 +325,12 @@ Email and the SMS transport in the Keycloak container environment before testing
 registration. Image deployment and provider installation remain the Compose
 application's responsibility. Remove the temporary Admin CLI credential file
 inside the container after use; it contains an admin session token.
+
+
+## Platform administrator realm
+
+Both deployment variants require `KC_ADMIN_REALM` alongside `KC_REALM`. Startup imports each missing realm. Keep each realm name unique and reserve `master` for tunneled administration. `KC_TEST_REALM` and `KC_TEST_ADMIN_REALM` only enable routes for realms provisioned separately. An empty test value falls back to the matching production realm.
+
+Use `realm/clients/platform-admin.json` as the import template for each application in the platform realm. Set the exact callback and logout return URLs and provision a unique client secret. Review password and TOTP enrollment before assigning the local application binding. Back up the PostgreSQL database before deployment. Restore to a separate volume and verify discovery and login for both realms before switching traffic. The startup import skips existing realms.
+
+See the repository [Keycloak guide](../../docs/guides/keycloak.md#应用管理端接入) for migration and acceptance.

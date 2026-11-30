@@ -534,9 +534,9 @@ testing action="ps" service="":
     esac
 
 # Start the local Keycloak + Mailpit testing services and configure them for an app URL.
-keycloak-local app_url="http://localhost:3000":
+keycloak-local app_url="http://localhost:3000" admin_url="http://localhost:3001":
     docker compose -f local/docker-compose.testing.yml up -d --build mailpit keycloak
-    scripts/keycloak/local_setup.sh {{quote(app_url)}}
+    scripts/keycloak/local_setup.sh {{quote(app_url)}} {{quote(admin_url)}}
 
 # Stop and remove only the local Keycloak and Mailpit (other testing services keep running).
 keycloak-local-down:
