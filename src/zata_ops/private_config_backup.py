@@ -2,18 +2,41 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import subprocess
+import tempfile
 from contextlib import contextmanager
 import tarfile
 from datetime import datetime, timezone
 from pathlib import Path
+from sqlite3 import Connection
 from typing import Iterator
 
 BACKUP_PATTERN = "private-*.tar.gz.age"
 MAX_ENCRYPTED_PAYLOAD_BYTES = 512 * 1024 * 1024
 KEEP_BACKUPS = 20
+
+
+def backup_identity_path() -> Path:
+    """Resolve the configured age decryption identity."""
+    return Path(
+        os.environ.get("ZATA_BACKUP_IDENTITY", "~/.ssh/id_ed25519")
+    ).expanduser()
+
+
+def backup_recipient_path() -> Path:
+    """Resolve the configured age recipients file."""
+    persistent_recipients_path = Path.home() / ".ssh/zata-backup-recipients.txt"
+    default_recipient_path = (
+        persistent_recipients_path
+        if persistent_recipients_path.exists()
+        else Path.home() / ".ssh/id_ed25519.pub"
+    )
+    return Path(
+        os.environ.get("ZATA_BACKUP_RECIPIENT", str(default_recipient_path))
+    ).expanduser()
 
 
 @contextmanager
@@ -35,9 +58,7 @@ def open_backup_archive(archive_path: Path) -> Iterator[tarfile.TarFile]:
         with tarfile.open(archive_path, mode="r:gz") as archive:
             yield archive
         return
-    identity_path = Path(
-        os.environ.get("ZATA_BACKUP_IDENTITY", "~/.ssh/id_ed25519")
-    ).expanduser()
+    identity_path = backup_identity_path()
     with subprocess.Popen(
         ["age", "--decrypt", "-i", str(identity_path), str(archive_path.resolve())],
         stdout=subprocess.PIPE,
@@ -80,6 +101,7 @@ def _list_configuration_files(private_dir: Path) -> list[Path]:
         if (
             relative_path.parts[0] == "backups"
             or relative_path.name == ".copy-reminder"
+            or relative_path.parts[0] == ".vault.lock"
         ):
             continue
         if configuration_path.is_symlink():
@@ -91,10 +113,11 @@ def _list_configuration_files(private_dir: Path) -> list[Path]:
     return configuration_paths
 
 
-def create_backup(
+def _create_archive(
     private_dir: Path,
     *,
     protected_backup_paths: tuple[Path, ...] = (),
+    substitutions: dict[str, Path] | None = None,
 ) -> Path:
     """Encrypt private configuration to an SSH public key without following symlinks.
 
@@ -111,7 +134,25 @@ def create_backup(
         OSError: A file cannot be read or the archive cannot be written.
         ValueError: The directory is missing, symbolic, or contains unsupported files.
     """
-    configuration_paths = _list_configuration_files(private_dir)
+    if backup_identity_path().resolve().is_relative_to(private_dir.resolve()):
+        raise ValueError(
+            "backup identity must be stored outside the private configuration directory"
+        )
+    archive_sources = {
+        path.relative_to(private_dir).as_posix(): path
+        for path in _list_configuration_files(private_dir)
+        if not path.name.startswith((".vault-journal-", ".vault-marker-"))
+        and path.relative_to(private_dir).parts[0]
+        not in {
+            ".vault.lock",
+            ".vault-switch.json",
+            "vault.db-journal",
+            "vault.db-wal",
+            "vault.db-shm",
+        }
+    }
+    archive_sources.update(substitutions or {})
+    configuration_paths = archive_sources
     if not configuration_paths:
         raise ValueError("no private configuration files found")
     backup_dir = private_dir / "backups"
@@ -121,21 +162,15 @@ def create_backup(
     archive_path = backup_dir / f"private-{timestamp}.tar.gz.age"
     partial_path = archive_path.with_suffix(".partial")
     try:
-        persistent_recipients_path = Path.home() / ".ssh/zata-backup-recipients.txt"
-        default_recipient_path = (
-            persistent_recipients_path
-            if persistent_recipients_path.exists()
-            else Path.home() / ".ssh/id_ed25519.pub"
-        )
-        recipient_path = Path(
-            os.environ.get("ZATA_BACKUP_RECIPIENT", str(default_recipient_path))
-        ).expanduser()
+        recipient_path = backup_recipient_path()
         with io.BytesIO() as archive_buffer:
             with tarfile.open(fileobj=archive_buffer, mode="w:gz") as archive:
-                for configuration_path in sorted(configuration_paths):
+                for archive_name, configuration_path in sorted(
+                    configuration_paths.items()
+                ):
                     archive.add(
                         configuration_path,
-                        arcname=str(configuration_path.relative_to(private_dir)),
+                        arcname=archive_name,
                         recursive=False,
                     )
             with partial_path.open("xb") as encrypted_file:
@@ -151,7 +186,15 @@ def create_backup(
                     raise ValueError(
                         "age encryption failed; no plaintext backup was saved"
                     )
+                encrypted_file.flush()
+                os.fsync(encrypted_file.fileno())
         partial_path.replace(archive_path)
+        if hasattr(os, "O_DIRECTORY"):
+            directory_descriptor = os.open(backup_dir, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory_descriptor)
+            finally:
+                os.close(directory_descriptor)
     finally:
         partial_path.unlink(missing_ok=True)
     protected_backup_path_strings = {
@@ -169,3 +212,89 @@ def create_backup(
     for expired_backup in expired_backups:
         expired_backup.unlink()
     return archive_path
+
+
+def create_backup(
+    private_dir: Path, *, protected_backup_paths: tuple[Path, ...] = ()
+) -> Path:
+    """Archive file-mode data or export a consistent encrypted vault snapshot."""
+    from zata_ops.vault.active import has_vault, open_active_vault, private_operation
+
+    with private_operation(private_dir):
+        if not has_vault(private_dir):
+            return _create_archive(
+                private_dir, protected_backup_paths=protected_backup_paths
+            )
+        with open_active_vault(private_dir) as database:
+            return backup_open_vault(
+                private_dir, database, protected_backup_paths=protected_backup_paths
+            )
+
+
+def backup_open_vault(
+    private_dir: Path,
+    database: Connection,
+    *,
+    protected_backup_paths: tuple[Path, ...] = (),
+) -> Path:
+    """Back up a vault while its caller holds the operation lock."""
+    import json
+
+    from zata_ops.vault.active import DATABASE_NAME, KEY_PACKAGE_NAME, MARKER_NAME
+    from zata_ops.vault.store import export_snapshot, open_database, verify_database
+    from zata_ops.vault.unlock import VaultError, recipient_digest, unwrap_key
+
+    marker_path = private_dir / MARKER_NAME
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    from zata_ops.vault.activation import LEGACY_FILES
+
+    if any(os.path.lexists(private_dir / name) for name in LEGACY_FILES):
+        raise VaultError("vault_legacy_sources_present")
+    if marker.get("recipient_digest") != recipient_digest():
+        raise VaultError("vault_backup_recipients_changed")
+    key_path = private_dir / KEY_PACKAGE_NAME
+    database_key = unwrap_key(key_path)
+    with tempfile.TemporaryDirectory(prefix="zata-vault-backup-") as staging_name:
+        staging = Path(staging_name)
+        snapshot_path = staging / DATABASE_NAME
+        export_snapshot(database, snapshot_path, database_key)
+        with open_database(snapshot_path, database_key) as snapshot:
+            verify_database(snapshot, marker["uuid"])
+            if snapshot.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+                raise VaultError("vault_snapshot_integrity_failed")
+            cutoff = snapshot.execute(
+                "SELECT COALESCE(max(sequence), 0) FROM config_changes"
+            ).fetchone()[0]
+        manifest_path = staging / "vault.manifest.json"
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    "format": 1,
+                    "uuid": marker["uuid"],
+                    "schema_version": marker["schema_version"],
+                    "cutoff": cutoff,
+                    "sha256": {
+                        name: _file_digest(source)
+                        for name, source in (
+                            (DATABASE_NAME, snapshot_path),
+                            (KEY_PACKAGE_NAME, key_path),
+                            (MARKER_NAME, marker_path),
+                        )
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        return _create_archive(
+            private_dir,
+            protected_backup_paths=protected_backup_paths,
+            substitutions={
+                DATABASE_NAME: snapshot_path,
+                manifest_path.name: manifest_path,
+            },
+        )
+
+
+def _file_digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()

@@ -12,7 +12,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from private_secrets import credential_status
-from private_services import parse_services_config, summarize_services
+from private_services import load_services, summarize_services
 from zata_ops.inventory import load_inventory
 
 
@@ -106,6 +106,10 @@ def build_private_config_report(
         "operation": "private_config.show",
         "scope": "active config/private records; backups and snapshot contents omitted",
     }
+    from zata_ops.vault.active import has_vault
+
+    encrypted_store = has_vault(private_dir)
+    report_sections["storage_mode"] = "vault" if encrypted_store else "file"
     secret_path = private_dir / "secrets.env"
     configured_credentials = credential_status(secret_path)
     report_sections["credentials"] = {
@@ -120,7 +124,7 @@ def build_private_config_report(
     inventory_path = private_dir / "servers.toml"
     if inventory_path.is_symlink():
         raise ValueError("server_inventory_is_symlink")
-    if inventory_path.exists():
+    if encrypted_store or inventory_path.exists():
         inventory_config = load_inventory(inventory_path)
         server_records = [
             sanitize_config_value("server", server_record.model_dump(mode="json"))
@@ -138,10 +142,8 @@ def build_private_config_report(
     services_path = private_dir / "services.toml"
     if services_path.is_symlink():
         raise ValueError("service_inventory_is_symlink")
-    if services_path.exists():
-        service_config = parse_services_config(
-            services_path.read_text(encoding="utf-8")
-        )
+    if encrypted_store or services_path.exists():
+        service_config = load_services(services_path, enforce_permissions=False)
         service_records = summarize_services(
             service_config.services, configured_credentials
         )

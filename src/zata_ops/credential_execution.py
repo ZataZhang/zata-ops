@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,6 +40,7 @@ class ExecutionOptions:
     working_directory: Path | None = None
     show_redacted_output: bool = False
     inherit_environment: bool = True
+    on_child_started: Callable[[], None] | None = None
 
 
 def run_with_environment(
@@ -90,26 +92,22 @@ def run_with_environment(
         }
     )
     process_environment.update(selected_environment)
-    if not show_redacted_output:
-        completed = subprocess.run(
-            command,
-            env=process_environment,
-            cwd=working_directory,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        print(f"Command finished; exit={completed.returncode}; output suppressed.")
-        return completed.returncode if completed.returncode >= 0 else 1
-    completed = subprocess.run(
+    with subprocess.Popen(
         command,
         env=process_environment,
         cwd=working_directory,
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-    )
-    child_output = completed.stdout.decode("utf-8", errors="replace")
-    print(redact_output(child_output, injected_values), end="")
-    print(f"Command finished; exit={completed.returncode}; values redacted.")
-    return completed.returncode if completed.returncode >= 0 else 1
+        stdout=subprocess.PIPE if show_redacted_output else subprocess.DEVNULL,
+        stderr=subprocess.STDOUT if show_redacted_output else subprocess.DEVNULL,
+    ) as child:
+        if options.on_child_started is not None:
+            options.on_child_started()
+        stdout, _ = child.communicate()
+        exit_code = child.returncode
+    if show_redacted_output:
+        child_output = stdout.decode("utf-8", errors="replace")
+        print(redact_output(child_output, injected_values), end="")
+        print(f"Command finished; exit={exit_code}; values redacted.")
+    else:
+        print(f"Command finished; exit={exit_code}; output suppressed.")
+    return exit_code if exit_code >= 0 else 1

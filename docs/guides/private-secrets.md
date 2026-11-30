@@ -183,6 +183,12 @@ uv run python scripts/diagnostics/private_secrets.py run \
 只运行可信命令：目标进程能够读取注入值，仍可能写文件或通过网络发送凭据。
 屏蔽输出用于减少意外回显，不是沙箱。诊断日志、报告、对话和命令预览中不得输出凭据。
 
+## 查看本机凭据目录
+
+`zata-ops secret list` 以 JSON 列出本机文件模式下的凭据名称和关联服务。文件模式没有逐条修订记录，`version` 和 `updated_at` 返回 `null`。`just secret-list` 继续显示名称列表。两个入口均只显示元数据。
+
+加密库支持凭据版本、关联服务、交互复制和取用审计。解锁、复制和备份恢复流程见 [本机加密配置库](local-vault.md)。
+
 ## 备份
 
 现有 `just private-backup` 会包含 `secrets.env`，历史备份可能保留旧密码；数据库迁移归档放在

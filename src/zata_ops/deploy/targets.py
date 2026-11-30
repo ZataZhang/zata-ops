@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import re
 import tomllib
 from dataclasses import dataclass
@@ -76,15 +77,40 @@ def load_deploy_targets(
     Raises:
         DeployTargetError: 文件缺失、TOML 非法或字段不完整。
     """
-    if not targets_path.is_file():
-        raise DeployTargetError(f"部署 target 文件不存在: {targets_path}")
+    from zata_ops.vault.active import has_vault, open_active_vault, private_operation
+    from zata_ops.vault.revisions import current_objects
 
-    try:
-        return parse_deploy_targets(targets_path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        raise DeployTargetError(
-            f"部署 target 文件无法解析: {targets_path}: {exc}"
-        ) from exc
+    operation = (
+        private_operation(targets_path.parent)
+        if targets_path.name == "deploy_targets.toml"
+        else nullcontext()
+    )
+    with operation:
+        if targets_path.name == "deploy_targets.toml" and has_vault(
+            targets_path.parent
+        ):
+            try:
+                with open_active_vault(targets_path.parent) as database:
+                    return {
+                        target.name: target
+                        for target in map(
+                            validate_target_record,
+                            current_objects(database, "deploy_target"),
+                        )
+                    }
+            except (OSError, ValueError):
+                raise DeployTargetError(
+                    "encrypted deployment targets are unavailable"
+                ) from None
+        if not targets_path.is_file():
+            raise DeployTargetError(f"部署 target 文件不存在: {targets_path}")
+
+        try:
+            return parse_deploy_targets(targets_path.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            raise DeployTargetError(
+                f"部署 target 文件无法解析: {targets_path}: {exc}"
+            ) from exc
 
 
 def parse_deploy_targets(
@@ -105,7 +131,7 @@ def parse_deploy_targets(
 
     targets: dict[str, DeployTarget] = {}
     for raw_target in raw_targets:
-        target = _parse_target(raw_target)
+        target = validate_target_record(raw_target)
         if target.name in targets:
             raise DeployTargetError(f"部署 target 名称重复: {target.name}")
         targets[target.name] = target
@@ -138,7 +164,7 @@ def resolve_deploy_target(
     return target
 
 
-def _parse_target(raw_target: object) -> DeployTarget:
+def validate_target_record(raw_target: object) -> DeployTarget:
     """把一条 TOML 记录转换成 DeployTarget。"""
     if not isinstance(raw_target, dict):
         raise DeployTargetError("targets 列表中的每一项必须是 TOML 表")

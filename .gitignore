@@ -67,3 +67,9 @@ Thumbs.db
 
 # Claude planning session archives (local state, not for VCS)
 frontend-admin/
+
+# Local vault evidence. Keep only scrubbed review reports in Git.
+tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*
+!tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*.verification-plan.md
+!tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*.evidence-report.md
+!tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*.verifier-report.md

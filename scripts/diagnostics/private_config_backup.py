@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import tarfile
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -13,7 +15,13 @@ from zata_ops.private_config_archive import (
     RestoreResult,
     restore_backup,
 )
-from zata_ops.private_config_backup import KEEP_BACKUPS, create_backup
+from zata_ops.private_config_backup import (
+    KEEP_BACKUPS,
+    create_backup,
+    open_backup_archive,
+)
+from zata_ops.vault.active import has_vault
+from zata_ops.vault.unlock import VaultError
 
 REMINDER_DAYS = 7
 
@@ -73,11 +81,18 @@ def main() -> int:
 
     backup_parser = action_parsers.add_parser("backup")
     backup_parser.add_argument(
-        "--private-dir", type=Path, default=Path("config/private")
+        "--private-dir",
+        type=Path,
+        default=Path(os.environ.get("ZATA_OPS_PRIVATE_DIR", "config/private")),
     )
 
     restore_parser = action_parsers.add_parser("restore")
     restore_parser.add_argument("archive", type=Path)
+    restore_parser.add_argument(
+        "--private-dir",
+        type=Path,
+        default=Path(os.environ.get("ZATA_OPS_PRIVATE_DIR", "config/private")),
+    )
     restore_parser.add_argument(
         "--apply",
         action="store_true",
@@ -92,7 +107,9 @@ def main() -> int:
     for reminder_action in ("remind", "acknowledge"):
         reminder_parser = action_parsers.add_parser(reminder_action)
         reminder_parser.add_argument(
-            "--private-dir", type=Path, default=Path("config/private")
+            "--private-dir",
+            type=Path,
+            default=Path(os.environ.get("ZATA_OPS_PRIVATE_DIR", "config/private")),
         )
 
     parsed_arguments = parser.parse_args()
@@ -100,10 +117,18 @@ def main() -> int:
         if parsed_arguments.action == "backup":
             archive_path = create_backup(parsed_arguments.private_dir)
             print(f"本机备份已保存：{archive_path}（保留最近 {KEEP_BACKUPS} 份）")
+            if has_vault(parsed_arguments.private_dir):
+                with open_backup_archive(archive_path) as archive:
+                    manifest_stream = archive.extractfile("vault.manifest.json")
+                    if manifest_stream is None:
+                        raise VaultError("vault_snapshot_manifest_invalid")
+                    with manifest_stream:
+                        manifest = json.load(manifest_stream)
+                print(f"历史截止序号：{manifest['cutoff']}")
         elif parsed_arguments.action == "restore":
             restore_result: RestoreResult = restore_backup(
                 parsed_arguments.archive,
-                Path("config/private"),
+                parsed_arguments.private_dir,
                 apply_restore=parsed_arguments.apply,
                 merge_existing=parsed_arguments.merge,
             )
@@ -111,6 +136,8 @@ def main() -> int:
                 f"归档有效：{len(restore_result.member_paths)} 个文件，"
                 f"解压后 {restore_result.total_size_bytes} 字节。"
             )
+            if restore_result.history_cutoff is not None:
+                print(f"历史截止序号：{restore_result.history_cutoff}")
             skipped_member_path_set = set(restore_result.skipped_member_paths)
             for member_path in restore_result.member_paths:
                 if member_path in skipped_member_path_set:
@@ -138,6 +165,9 @@ def main() -> int:
                 parsed_arguments.private_dir,
                 acknowledge=parsed_arguments.action == "acknowledge",
             )
+    except VaultError as vault_error:
+        print(f"操作失败：{vault_error}")
+        return 1
     except RestoreRollbackError as restore_error:
         print(
             "恢复失败且自动回滚未完成；暂存文件保留在 "

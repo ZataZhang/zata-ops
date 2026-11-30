@@ -320,3 +320,19 @@ def test_list_warns_on_expiring_credential_and_keeps_json_parseable(
     assert (summary["expiry_status"], summary["days_until_expiry"]) == ("expiring", 5)
     assert "grafana-soon" in listed.stderr and "5 天后" in listed.stderr
     assert "synthetic-test-token" not in listed.stdout + listed.stderr
+
+
+def test_registration_rejects_activation_change_during_prompt(
+    monkeypatch,
+    service_module,
+    credential_dir,
+):
+    """A stale form must not write either the service or its credential."""
+    activation = iter((None, b"replacement marker"))
+    monkeypatch.setattr(
+        service_module, "activation_marker", lambda directory: next(activation)
+    )
+    with pytest.raises(ValueError, match="storage changed during service registration"):
+        _register(monkeypatch, service_module, credential_dir)
+    assert not (credential_dir / "services.toml").exists()
+    assert not (credential_dir / "secrets.env").exists()

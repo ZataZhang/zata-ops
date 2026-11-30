@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import ipaddress
 import json
 import tomllib
@@ -114,10 +115,33 @@ def load_inventory(inventory_path: Path) -> InventoryConfig:
         OSError: File cannot be read.
         ValueError: TOML or inventory fields are invalid.
     """
-    inventory = parse_inventory(inventory_path.read_text(encoding="utf-8"))
-    if not inventory.servers:
-        raise ValueError("inventory must contain a server")
-    return inventory
+    from zata_ops.vault.active import has_vault, open_active_vault, private_operation
+    from zata_ops.vault.revisions import current_objects
+
+    operation = (
+        private_operation(inventory_path.parent)
+        if inventory_path.name == "servers.toml"
+        else nullcontext()
+    )
+    with operation:
+        if inventory_path.name == "servers.toml" and has_vault(inventory_path.parent):
+            with open_active_vault(inventory_path.parent) as database:
+                last_change = database.execute(
+                    "SELECT COALESCE(max(occurred_at), '') FROM config_changes"
+                ).fetchone()[0]
+                return InventoryConfig.model_validate_json(
+                    json.dumps(
+                        {
+                            "schema_version": 1,
+                            "updated_at": last_change,
+                            "servers": current_objects(database, "server"),
+                        }
+                    )
+                )
+        inventory = parse_inventory(inventory_path.read_text(encoding="utf-8"))
+        if not inventory.servers:
+            raise ValueError("inventory must contain a server")
+        return inventory
 
 
 def parse_inventory(inventory_text: str) -> InventoryConfig:

@@ -17,6 +17,7 @@ from zata_ops.private_credentials import credential_status
 from zata_ops.remote_cli import run_service
 from zata_ops.remote_inventory import RemoteInventory, remote_client
 from zata_ops.services import load_services, summarize_services
+from zata_ops.vault.active import has_vault, private_operation
 
 PrivateDirOption = Annotated[
     Path,
@@ -150,10 +151,15 @@ def _doctor(private_dir: PrivateDirOption = DEFAULT_PRIVATE_DIR) -> None:
         checks["servers.toml"] = "invalid"
 
     try:
-        if not services_path.exists() and not services_path.is_symlink():
-            checks["services.toml"] = "optional_missing"
-        else:
-            load_services(services_path, enforce_permissions=False)
+        with private_operation(selected_directory):
+            if (
+                not has_vault(selected_directory)
+                and not services_path.exists()
+                and not services_path.is_symlink()
+            ):
+                checks["services.toml"] = "optional_missing"
+            else:
+                load_services(services_path, enforce_permissions=False)
     except (OSError, ValueError):
         checks["services.toml"] = "invalid"
 

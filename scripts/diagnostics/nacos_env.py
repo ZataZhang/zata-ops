@@ -59,9 +59,30 @@ def fetch_configuration(arguments: argparse.Namespace) -> str:
     ):
         raise ValueError("invalid server URL")
     validate_private_directory(arguments.private_dir)
-    credentials = dotenv_values(
-        arguments.private_dir / "secrets.env", interpolate=False, encoding="utf-8"
+    from zata_ops.vault.access import audited_delivery
+    from zata_ops.vault.active import has_vault, private_operation
+
+    with private_operation(arguments.private_dir):
+        encrypted = has_vault(arguments.private_dir)
+        if not encrypted:
+            credentials = dotenv_values(
+                arguments.private_dir / "secrets.env",
+                interpolate=False,
+                encoding="utf-8",
+            )
+            return _fetch_using_credentials(arguments, credentials)
+    references = (
+        (arguments.token_ref,)
+        if arguments.token_ref
+        else (arguments.username_ref, arguments.password_ref)
     )
+    with audited_delivery(
+        arguments.private_dir, tuple(dict.fromkeys(references)), action="nacos"
+    ) as delivery:
+        return _fetch_using_credentials(arguments, delivery.values)
+
+
+def _fetch_using_credentials(arguments: argparse.Namespace, credentials: dict) -> str:
     api_root = arguments.server.rstrip("/")
     if not api_root.endswith("/nacos"):
         api_root += "/nacos"

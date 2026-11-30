@@ -12,6 +12,8 @@ zata-ops --version
 该工作流在拉取请求、版本标签推送或手动触发时构建 wheel，在仓库外的隔离环境中验证实际命令。
 固定标签锁定 CLI 源码版本，Python 依赖按该版本声明的约束解析。
 
+在仓库中启用可选加密库依赖时，使用 `uv sync --extra vault`，并安装 `age`。依赖、迁移与恢复说明见 [本机加密配置库](local-vault.md)。
+
 ## 从仓库外读取私有配置
 
 按[私有运维配置](private-inventory.md)和[服务与凭据管理](private-secrets.md)准备文件。

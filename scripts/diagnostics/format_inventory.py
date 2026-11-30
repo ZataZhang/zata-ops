@@ -123,6 +123,10 @@ def main() -> int:
             if arguments.write and arguments.path.resolve() != EXAMPLE_PATH:
                 raise ValueError("example writes restricted to public example")
         else:
+            from zata_ops.vault.active import has_vault
+
+            if has_vault(arguments.path.parent):
+                raise ValueError("use vault update for active encrypted inventory")
             validate_private_inventory(arguments.path)
         original_text = arguments.path.read_text(encoding="utf-8")
         formatted_text = render_inventory(load_inventory(arguments.path))

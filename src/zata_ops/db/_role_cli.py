@@ -89,31 +89,47 @@ def register_role_commands(database_app: typer.Typer) -> None:
                 role_name=role_name,
                 password=generated_password,
             )
+            from zata_ops.vault.active import has_vault, private_operation
+            from zata_ops.vault.validation import register_service_in_vault
+
+            legacy_credential_written = False
             try:
-                store_secret(
-                    private_dir / "secrets.env",
-                    new_service.password_env,
-                    generated_password,
-                )
-                existing_services = load_services(private_dir / "services.toml")
-                write_services_config(
-                    private_dir / "services.toml",
-                    ServicesConfig(services=[*existing_services.services, new_service]),
-                )
+                with private_operation(private_dir):
+                    if has_vault(private_dir):
+                        register_service_in_vault(
+                            private_dir, new_service, generated_password
+                        )
+                    else:
+                        store_secret(
+                            private_dir / "secrets.env",
+                            new_service.password_env,
+                            generated_password,
+                        )
+                        legacy_credential_written = True
+                        existing_services = load_services(private_dir / "services.toml")
+                        write_services_config(
+                            private_dir / "services.toml",
+                            ServicesConfig(
+                                services=[*existing_services.services, new_service]
+                            ),
+                        )
             except (OSError, ValueError):
                 _drop_postgres_role(
                     admin_connection=admin_connection,
                     database_name=target_database_name,
                     role_name=role_name,
                 )
-                try:
-                    remove_secret(private_dir / "secrets.env", new_service.password_env)
-                except (OSError, ValueError) as cleanup_error:
-                    raise RuntimeError(
-                        "Role setup was removed from PostgreSQL, but its unused "
-                        "local credential could not be removed. Check the private "
-                        "credential reference and backups."
-                    ) from cleanup_error
+                if legacy_credential_written:
+                    try:
+                        remove_secret(
+                            private_dir / "secrets.env", new_service.password_env
+                        )
+                    except (OSError, ValueError) as cleanup_error:
+                        raise RuntimeError(
+                            "Role setup was removed from PostgreSQL, but its unused "
+                            "local credential could not be removed. Check the private "
+                            "credential reference and backups."
+                        ) from cleanup_error
                 raise
             console.print(
                 f"[green]Role {role_name!r} created for database "
@@ -121,9 +137,8 @@ def register_role_commands(database_app: typer.Typer) -> None:
                 "The generated password was saved privately and is not displayed.[/green]"
             )
         except (OSError, RuntimeError, ValueError, psycopg.Error) as role_error:
-            console.print(
-                f"[red]Role creation failed: {_safe_role_error(role_error)}[/red]",
-                stderr=True,
+            typer.echo(
+                f"Role creation failed: {_safe_role_error(role_error)}", err=True
             )
             raise typer.Exit(code=1) from role_error
 
@@ -202,9 +217,8 @@ def register_role_commands(database_app: typer.Typer) -> None:
                 "privately. Restart or reload the application to use it.[/green]"
             )
         except (OSError, RuntimeError, ValueError, psycopg.Error) as role_error:
-            console.print(
-                f"[red]Role rotation failed: {_safe_role_error(role_error)}[/red]",
-                stderr=True,
+            typer.echo(
+                f"Role rotation failed: {_safe_role_error(role_error)}", err=True
             )
             raise typer.Exit(code=1) from role_error
 

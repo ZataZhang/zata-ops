@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from typing import Any, Optional
 
 import typer
 
+from zata_ops.config import PRIVATE_DIR_ENV
 from zata_ops.deploy.github import (
     GitHubCliError,
     latest_deployment_status,
@@ -41,6 +43,11 @@ def _resolve_target(
     target_name: str, targets_file: Path | None
 ) -> tuple[DeployTarget, int | None]:
     try:
+        private_directory = os.environ.get(PRIVATE_DIR_ENV)
+        if targets_file is None and private_directory:
+            targets_file = (
+                Path(private_directory).expanduser() / DEFAULT_TARGETS_FILE.name
+            )
         client = remote_client(local_override=targets_file is not None)
         if client is None:
             return resolve_deploy_target(

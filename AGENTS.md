@@ -42,6 +42,8 @@
 
 ## 私有运维资料的查找入口
 
+已迁移的本机目录通过 `vault`、`secret` 与现有查询入口操作，详见 [本机加密配置库](docs/guides/local-vault.md)。
+
 用户询问项目已经登记的服务器、应用、开发服务 URL、账号或凭据时，先阅读 `docs/guides/private-inventory.md` 与 `docs/guides/private-secrets.md`，再按资料类型查找：
 
 新服务器的操作授权边界也按该指南处理：只问 SSH 连通性时仅检查、不登记；明确要求登记/记录或重复完整流程时直接执行；请求含糊时先检查连通性，再询问是否登记并保存状态快照。

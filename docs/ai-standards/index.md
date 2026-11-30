@@ -21,7 +21,8 @@
 真实服务器资产、SSH 凭据引用和应用部署信息必须维护在被 Git 忽略的私有配置中；
 仓库只提交工具实现、虚构配置示例、结构约束和使用文档。不得把真实清单写入文档、测试夹具或示例。
 当前约定与验证入口见[私有运维配置](../guides/private-inventory.md)。
-维护服务器清单时沿用公开示例的服务器 → SSH / 应用三级布局，新增或修改字段后运行
+已迁移的目录用 [本机加密配置库](../guides/local-vault.md) 的写入入口维护活动配置。
+使用文件模式维护服务器清单时沿用公开示例的服务器 → SSH / 应用三级布局，新增或修改字段后运行
 `just inventory-format config/private/servers.toml --write`，再运行 `just inventory-check`。
 格式化会替换注释；长期信息保存到 `notes` 或私有快照，不把平铺追加当作完成维护。
 Agent 修改现有私有配置前必须运行 `just private-backup`，成功后再修改。

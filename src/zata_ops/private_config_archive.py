@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
+import sys
 import tarfile
 import tempfile
 from dataclasses import dataclass
@@ -40,6 +42,7 @@ class RestoreResult:
     merge_existing: bool
     applied: bool
     recovery_backup_path: Path | None
+    history_cutoff: int | None = None
 
 
 class RestoreRollbackError(RuntimeError):
@@ -245,7 +248,7 @@ def _replace_private_configuration(
     installed_names: list[str] = []
     try:
         for current_path in sorted(private_dir.iterdir()):
-            if current_path.name in {"backups", ".copy-reminder"}:
+            if current_path.name in {"backups", ".copy-reminder", ".vault.lock"}:
                 continue
             if current_path.is_symlink():
                 raise ValueError("configuration symlinks are unsupported")
@@ -282,6 +285,69 @@ def restore_backup(
     apply_restore: bool = False,
     merge_existing: bool = False,
 ) -> RestoreResult:
+    """Preview or restore an encrypted or legacy private backup."""
+    from contextlib import nullcontext
+
+    from zata_ops.vault.active import private_operation
+
+    if apply_restore:
+        _validate_restore_destination(private_dir)
+    operation = private_operation(private_dir) if apply_restore else nullcontext()
+    with operation:
+        return _restore_backup(
+            backup_archive_path,
+            private_dir,
+            apply_restore=apply_restore,
+            merge_existing=merge_existing,
+        )
+
+
+def _validate_restore_destination(directory: Path) -> None:
+    """Reject symlinks and enforce the private path boundary inside checkouts."""
+    absolute = directory.absolute()
+    ancestors = (absolute, *absolute.parents)
+    if any(path.is_symlink() for path in ancestors):
+        raise ValueError("restore directory contains a symlink")
+    if any(path.exists() and not path.is_dir() for path in ancestors):
+        raise ValueError("restore destination must be a directory")
+    checkout_markers = [path for path in ancestors if (path / ".git").exists()]
+    if not checkout_markers:
+        return
+    checkout = checkout_markers[0]
+    relative_target = absolute.relative_to(checkout)
+    if not relative_target.parts or ".." in relative_target.parts:
+        raise ValueError(
+            "restore destination must be inside an ignored private directory"
+        )
+    ignored = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(checkout),
+            "check-ignore",
+            "--quiet",
+            "--",
+            relative_target.as_posix() + "/",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    tracked = subprocess.run(
+        ["git", "-C", str(checkout), "ls-files", "--", relative_target.as_posix()],
+        capture_output=True,
+        check=False,
+    )
+    if ignored.returncode or tracked.returncode or tracked.stdout:
+        raise ValueError("restore destination must be ignored and untracked")
+
+
+def _restore_backup(
+    backup_archive_path: Path,
+    private_dir: Path,
+    *,
+    apply_restore: bool = False,
+    merge_existing: bool = False,
+) -> RestoreResult:
     """Preview, restore, or merge a private configuration archive.
 
     Args:
@@ -303,11 +369,78 @@ def restore_backup(
     if private_dir.is_symlink() or (private_dir.exists() and not private_dir.is_dir()):
         raise ValueError("private configuration directory is not a regular directory")
 
+    from zata_ops.vault.active import LOCK_NAME, SWITCH_NAME, VAULT_FILES, has_vault
+
     with open_backup_archive(backup_archive_path) as archive:
         archive_members, total_size_bytes = _validate_archive_members(
             archive.getmembers()
         )
         member_paths = tuple(archive_member.name for archive_member in archive_members)
+        archive_roots = {path.split("/", 1)[0] for path in member_paths}
+        if archive_roots.intersection({LOCK_NAME, SWITCH_NAME, ".vault-restore"}):
+            raise ValueError("backup archive contains a reserved vault path")
+        if archive_roots.intersection({*VAULT_FILES, "vault.manifest.json"}):
+            if sys.platform not in {"darwin", "linux"}:
+                from zata_ops.vault.unlock import VaultError
+
+                raise VaultError("vault_platform_unsupported")
+            if (
+                backup_archive_path.suffix != ".age"
+                or not set(VAULT_FILES).issubset(member_paths)
+                or "vault.manifest.json" not in member_paths
+            ):
+                raise ValueError("incomplete or unencrypted vault archive")
+            from zata_ops.vault.restore import restore_snapshot, validate_snapshot
+
+            with tempfile.TemporaryDirectory(
+                prefix="zata-vault-restore-"
+            ) as staging_name:
+                staged = Path(staging_name).resolve()
+                _extract_archive_members(archive, archive_members, staged)
+                cutoff = validate_snapshot(staged)
+                if merge_existing:
+                    _, skipped_members = _partition_archive_members(
+                        private_dir, archive_members
+                    )
+                    skipped_paths = tuple(
+                        sorted(
+                            {
+                                member.name
+                                for member in skipped_members
+                                if member.name != "vault.manifest.json"
+                            }
+                            | (set(VAULT_FILES) if has_vault(private_dir) else set())
+                        )
+                    )
+                else:
+                    skipped_paths = ()
+                added_paths = tuple(
+                    name
+                    for name in member_paths
+                    if name not in skipped_paths and name != "vault.manifest.json"
+                )
+                recovery_backup = (
+                    restore_snapshot(
+                        private_dir,
+                        staged,
+                        merge=merge_existing,
+                        source_archive=backup_archive_path,
+                    )
+                    if apply_restore and added_paths
+                    else None
+                )
+                return RestoreResult(
+                    member_paths=member_paths,
+                    added_member_paths=added_paths,
+                    skipped_member_paths=skipped_paths,
+                    total_size_bytes=total_size_bytes,
+                    merge_existing=merge_existing,
+                    applied=bool(apply_restore and added_paths),
+                    recovery_backup_path=recovery_backup,
+                    history_cutoff=cutoff,
+                )
+        if has_vault(private_dir):
+            raise ValueError("legacy restore requires a separate file-mode directory")
         if merge_existing:
             added_archive_members, skipped_archive_members = _partition_archive_members(
                 private_dir,

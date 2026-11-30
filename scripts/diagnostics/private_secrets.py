@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import os
 import getpass
 import sys
 import warnings
+from contextlib import ExitStack
 from pathlib import Path
 
 from dotenv import dotenv_values
@@ -18,6 +20,7 @@ from zata_ops.credential_execution import (
 from zata_ops.private_credentials import (
     SECRET_NAME,
     credential_status,
+    credential_write_state,
     store_secret,
     validate_private_directory,
 )
@@ -71,14 +74,38 @@ def run_with_credentials(
             or a credential is too short to redact reliably.
         OSError: Process cannot start or credentials cannot be read.
     """
-    credentials = dotenv_values(secret_path, interpolate=False, encoding="utf-8")
-    if any(not credentials.get(reference) for reference in bindings.values()):
-        raise ValueError("missing credential")
-    return run_with_environment(
-        {name: credentials[reference] for name, reference in bindings.items()},
-        command,
-        ExecutionOptions(working_directory, show_redacted_output),
-    )
+    from zata_ops.vault.access import audited_delivery
+    from zata_ops.vault.active import has_vault, private_operation
+
+    with ExitStack() as operation:
+        operation.enter_context(private_operation(secret_path.parent))
+        if not has_vault(secret_path.parent):
+            credentials = dotenv_values(
+                secret_path, interpolate=False, encoding="utf-8"
+            )
+            if any(not credentials.get(reference) for reference in bindings.values()):
+                raise ValueError("missing credential")
+            return run_with_environment(
+                {name: credentials[reference] for name, reference in bindings.items()},
+                command,
+                ExecutionOptions(
+                    working_directory,
+                    show_redacted_output,
+                    on_child_started=operation.close,
+                ),
+            )
+    with audited_delivery(
+        secret_path.parent,
+        tuple(dict.fromkeys(bindings.values())),
+        action="command",
+    ) as delivery:
+        exit_code = run_with_environment(
+            {name: delivery.values[reference] for name, reference in bindings.items()},
+            command,
+            ExecutionOptions(working_directory, show_redacted_output),
+        )
+        delivery.outcome = f"exit_{exit_code}"
+        return exit_code
 
 
 def main() -> int:
@@ -88,7 +115,11 @@ def main() -> int:
         Zero on success, one on input/storage errors, or the child exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--private-dir", type=Path, default=Path("config/private"))
+    parser.add_argument(
+        "--private-dir",
+        type=Path,
+        default=Path(os.environ.get("ZATA_OPS_PRIVATE_DIR", "config/private")),
+    )
     commands = parser.add_subparsers(dest="action", required=True)
     set_parser = commands.add_parser("set", help="User enters a hidden value")
     set_parser.add_argument("name")
@@ -123,9 +154,15 @@ def main() -> int:
         if arguments.action == "set":
             if arguments.stdin:
                 secret_value = sys.stdin.read().removesuffix("\n")
+                store_secret(secret_path, arguments.name, secret_value)
             else:
+                if not sys.stdin.isatty():
+                    raise ValueError("hidden input requires a terminal")
+                expected = credential_write_state(secret_path, arguments.name)
                 secret_value = read_hidden_secret("Credential (hidden): ")
-            store_secret(secret_path, arguments.name, secret_value)
+                store_secret(
+                    secret_path, arguments.name, secret_value, expected=expected
+                )
             print("Credential saved; value hidden.")
             return 0
         # Disable dotenv expansion so passwords containing ${...} stay literal.
@@ -147,7 +184,13 @@ def main() -> int:
             working_directory=arguments.cwd,
             show_redacted_output=arguments.show_output,
         )
-    except (OSError, ValueError, getpass.GetPassWarning):
+    except (OSError, ValueError, getpass.GetPassWarning) as error:
+        if str(error) == "vault_delivery_result_not_recorded":
+            print(
+                "Command result audit could not be recorded; do not retry automatically.",
+                file=sys.stderr,
+            )
+            return 1
         print(
             "Credential operation failed; check name, input, private path and command. Values hidden.",
             file=sys.stderr,

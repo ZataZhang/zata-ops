@@ -50,7 +50,7 @@ secret-generate name bytes="24":
 
 # Show credential names only.
 secret-list:
-    uv run python scripts/diagnostics/private_secrets.py list
+    uv run zata-ops secret list --names-only
 
 # Register a complete service with a separately stored hidden password.
 service-add:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import getpass
 import hashlib
 import json
@@ -11,7 +12,6 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from dotenv import dotenv_values
 from pydantic import ValidationError
 from private_secrets import (
     credential_status,
@@ -31,6 +31,8 @@ from zata_ops.services import (
 )
 from zata_ops.private_credentials import store_secret
 
+from zata_ops.vault.active import activation_marker, has_vault, private_operation
+
 
 def add_service(private_dir: Path, inventory: ServicesConfig) -> None:
     """Collect metadata and a hidden password, then save their association.
@@ -48,6 +50,8 @@ def add_service(private_dir: Path, inventory: ServicesConfig) -> None:
     """
     if not sys.stdin.isatty():
         raise ValueError("interactive terminal required")
+    with private_operation(private_dir):
+        initial_activation = activation_marker(private_dir)
     print("添加服务：地址和用户名可供 Agent 查询；密码隐藏保存。Ctrl+C 可取消。")
     name = input("服务名称（例如 main-postgres 或 主数据库）：").strip()
     if not name or any(service.name == name for service in inventory.services):
@@ -59,7 +63,7 @@ def add_service(private_dir: Path, inventory: ServicesConfig) -> None:
     )
     server_names = []
     server_path = private_dir / "servers.toml"
-    if server_path.exists():
+    if server_path.exists() or has_vault(private_dir):
         server_names = [server.name for server in load_inventory(server_path).servers]
     if server_names:
         print("已登记服务器：" + "、".join(server_names))
@@ -93,9 +97,7 @@ def add_service(private_dir: Path, inventory: ServicesConfig) -> None:
     existing_reference = input(
         "已用 just secret-set 保存的凭据名（如 GRAFANA_XXX_TOKEN；留空则稍后隐藏输入）："
     ).strip()
-    credentials = dotenv_values(
-        private_dir / "secrets.env", interpolate=False, encoding="utf-8"
-    )
+    credentials = credential_status(private_dir / "secrets.env")
     if existing_reference:
         # 关联已有凭据：名称须已存在且未被其他服务占用，不重新输入密码。
         reference = existing_reference
@@ -144,10 +146,29 @@ def add_service(private_dir: Path, inventory: ServicesConfig) -> None:
     if input("保存此服务及凭据关联？[y/N]：").strip().lower() != "y":
         print("已取消，未保存。")
         return
-    updated_inventory = ServicesConfig(services=[*inventory.services, service])
-    if not existing_reference:
-        store_secret(private_dir / "secrets.env", reference, password)
-    write_services_config(private_dir / "services.toml", updated_inventory)
+    from zata_ops.vault.validation import register_service_in_vault
+
+    with private_operation(private_dir):
+        active_marker = activation_marker(private_dir)
+        if active_marker != initial_activation:
+            raise ValueError("storage changed during service registration; retry")
+        if active_marker is not None:
+            register_service_in_vault(
+                private_dir, service, password if not existing_reference else None
+            )
+        else:
+            current_inventory = load_services(private_dir / "services.toml")
+            updated_inventory = ServicesConfig(
+                services=[*current_inventory.services, service]
+            )
+            current_credentials = credential_status(private_dir / "secrets.env")
+            if existing_reference and not current_credentials.get(reference):
+                raise ValueError("credential reference no longer exists")
+            if not existing_reference:
+                if reference in current_credentials:
+                    raise ValueError("generated credential reference already exists")
+                store_secret(private_dir / "secrets.env", reference, password)
+            write_services_config(private_dir / "services.toml", updated_inventory)
     print("服务已保存，凭据已关联且未显示。运行 just service-list 查看。")
 
 
@@ -181,7 +202,11 @@ def main() -> int:
         Zero on success, one on input/storage errors, or the child exit code.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--private-dir", type=Path, default=Path("config/private"))
+    parser.add_argument(
+        "--private-dir",
+        type=Path,
+        default=Path(os.environ.get("ZATA_OPS_PRIVATE_DIR", "config/private")),
+    )
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("add")
     commands.add_parser("list")

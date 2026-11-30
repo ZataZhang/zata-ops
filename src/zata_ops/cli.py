@@ -22,7 +22,9 @@ from zata_ops.logs import cli as logs_cli
 from zata_ops.observability import cli as observability_cli
 from zata_ops.remote_cli import config_app
 from zata_ops.remote_inventory import ACTIVE_PROFILE
+from zata_ops.secret_cli import secret_app
 from zata_ops.tunnel import cli as tunnel_cli
+from zata_ops.vault.cli import vault_app
 
 app: typer.Typer = typer.Typer(
     name="zata-ops",
@@ -42,6 +44,8 @@ app.add_typer(audit_app, name="audit", help="Deliver OpenBao audit events.")
 app.add_typer(local_app)
 app.add_typer(config_app, name="config", help="Publish or roll back remote inventory.")
 app.add_typer(service_app, name="service", help="Query the private service registry.")
+app.add_typer(secret_app, name="secret", help="List or copy local credentials.")
+app.add_typer(vault_app, name="vault", help="Inspect the local encrypted store.")
 
 app.add_typer(
     application_cli.app, name="app", help="Inspect applications from private inventory."

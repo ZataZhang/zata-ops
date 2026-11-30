@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import json
 import os
 import re
@@ -174,16 +175,28 @@ def load_services(
         ValueError: If the path is a symlink or the file is invalid.
         OSError: If the file cannot be read.
     """
-    if service_path.is_symlink():
-        raise ValueError("symlink service file")
-    if not service_path.exists():
-        return ServicesConfig()
-    if enforce_permissions:
-        service_path.chmod(0o600)
-    registry = parse_services_config(service_path.read_text(encoding="utf-8"))
-    if any(service.credential_ref for service in registry.services):
-        raise ValueError("remote credentials require a remote profile")
-    return registry
+    from zata_ops.vault.active import has_vault, open_active_vault, private_operation
+    from zata_ops.vault.revisions import current_objects
+
+    operation = (
+        private_operation(service_path.parent)
+        if service_path.name == "services.toml"
+        else nullcontext()
+    )
+    with operation:
+        if service_path.name == "services.toml" and has_vault(service_path.parent):
+            with open_active_vault(service_path.parent) as database:
+                return ServicesConfig(services=current_objects(database, "service"))
+        if service_path.is_symlink():
+            raise ValueError("symlink service file")
+        if not service_path.exists():
+            return ServicesConfig()
+        if enforce_permissions:
+            service_path.chmod(0o600)
+        registry = parse_services_config(service_path.read_text(encoding="utf-8"))
+        if any(service.credential_ref for service in registry.services):
+            raise ValueError("remote credentials require a remote profile")
+        return registry
 
 
 def serialize_services_config(services_config: ServicesConfig) -> str:
@@ -208,6 +221,14 @@ def serialize_services_config(services_config: ServicesConfig) -> str:
 
 
 def write_services_config(service_path: Path, services_config: ServicesConfig) -> None:
+    """Write file-mode service metadata atomically."""
+    from zata_ops.vault.active import private_operation
+
+    with private_operation(service_path.parent):
+        _write_services_config(service_path, services_config)
+
+
+def _write_services_config(service_path: Path, services_config: ServicesConfig) -> None:
     """Atomically write validated service metadata with private permissions.
 
     Args:
@@ -218,6 +239,10 @@ def write_services_config(service_path: Path, services_config: ServicesConfig) -
         OSError: If the temporary or final file cannot be written.
         ValidationError: If the supplied registry is invalid.
     """
+    from zata_ops.vault.active import has_vault
+
+    if has_vault(service_path.parent):
+        raise ValueError("use vault service write commands")
     validated_services_config = ServicesConfig.model_validate(services_config)
     temporary_descriptor, temporary_name = tempfile.mkstemp(
         prefix=".services-", dir=service_path.parent
