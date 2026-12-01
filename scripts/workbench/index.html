@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>zata-ops 运维台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#22364a;font:15px system-ui}header{display:flex;align-items:center;gap:20px;background:#102e40;color:white;padding:16px 3vw;flex-wrap:wrap}h1{font-size:20px;margin:0 auto 0 0}button,select{font:inherit;padding:8px 13px;border:1px solid #aac0c6;background:white;color:#173e4c;border-radius:7px;cursor:pointer}button[aria-pressed=true]{background:#c8e9e1}iframe{width:100%;height:calc(100vh - 80px);border:0}main{max-width:1000px;margin:30px auto;padding:0 20px}section{background:white;padding:24px;border-radius:14px;border:1px solid #dbe4e8}dt{color:#526979}dd{margin:0;overflow-wrap:anywhere}dl{display:grid;grid-template-columns:7em 1fr;gap:14px}p{color:#536775}nav{display:flex;gap:6px}#notice{margin:0;color:#ceeee8}
+</style>
+<header><h1>zata-ops 运维台</h1><nav><button id="top">拓扑图</button><button id="svc">服务详情</button></nav><button id="save">保存当前默认视图</button><span id="notice" role="status"></span></header>
+<iframe id="map" sandbox="allow-scripts" src="/topology" title="已保存的服务器拓扑"></iframe>
+<main id="panel" hidden><section><h2>服务详情</h2><label>登记服务 <select id="choice"></select></label> <button id="refresh">刷新清单</button><p id="stamp" role="status"></p><dl id="details"></dl></section></main>
+<script>
+const byId=id=>document.getElementById(id);
+let services=[];
+function displayService(){
+ const service=services.find(row=>row.name===byId('choice').value);
+ const details=byId('details');details.replaceChildren();
+ if(!service)return;
+ for(const [label,value] of [['服务类型',service.type],['所属主机',service.server],['端口',service.port],['数据库',service.database],['凭据状态',service.password_configured?'已配置':'未配置']]){
+  const term=document.createElement('dt'),definition=document.createElement('dd');
+  term.textContent=label;definition.textContent=value||'未登记';details.append(term,definition);
+ }
+}
+async function refresh(){
+ const button=byId('refresh');button.disabled=true;
+ try{
+  const response=await fetch('/inventory');if(!response.ok)throw Error();
+  const result=await response.json();services=result.services;
+  const select=byId('choice'),previous=select.value||localStorage.getItem('preferredService');
+  select.replaceChildren(...services.map(row=>new Option(row.name,row.name)));
+  if(services.some(row=>row.name===previous))select.value=previous;
+  displayService();byId('stamp').textContent=services.length+' 条登记 · 读取时间 '+new Date(result.read_at).toLocaleString();
+ }catch{byId('stamp').textContent='读取失败。请检查本机加密库后重试。';}
+ finally{button.disabled=false;}
+}
+function show(){
+ const svc=(location.hash.slice(1)||localStorage.getItem('preferredView'))==='services';
+ byId('map').hidden=svc;byId('panel').hidden=!svc;
+ byId('svc').setAttribute('aria-pressed',svc);byId('top').setAttribute('aria-pressed',!svc);
+ if(svc)refresh();
+}
+byId('top').onclick=()=>location.hash='topology';byId('svc').onclick=()=>location.hash='services';
+byId('save').onclick=()=>{localStorage.setItem('preferredView',byId('map').hidden?'services':'topology');localStorage.setItem('preferredService',byId('choice').value);byId('notice').textContent='已保存';};
+byId('choice').onchange=displayService;byId('refresh').onclick=refresh;onhashchange=show;show();
+</script></html>

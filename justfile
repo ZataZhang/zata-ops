@@ -584,3 +584,7 @@ test type="local":
     uv run pytest tests -q
     quality_write_flag "$flag_file" "$branch_name" "$head_hash" "$test_tree"
     echo "✅ just test flag updated: $branch_name @ ${head_hash:0:8}"
+
+# Serve the local operations workbench at its remembered loopback address.
+workbench:
+    uv run --extra vault python scripts/diagnostics/ops_workbench.py
