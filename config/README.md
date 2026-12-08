@@ -17,10 +17,12 @@ config/
     ├── deploy_targets.toml    # 部署 target：仓库、环境、健康检查地址
     ├── secrets.env            # 密码、Token 和带凭据的连接串
     ├── backups/               # 最近 20 份本机备份
+    ├── software-watch/         # 已用软件版本、安全公告和升级决策
     └── .copy-reminder         # 用户手动复制配置的确认时间
 ```
 
 `private/` 中还可以保存服务器盘点快照等私有记录；Git clone 不包含这些文件。
+软件更新记录的字段与维护规则见[已用软件的版本与安全更新跟踪](../docs/guides/software-update-watch.md)。
 示例只使用虚构值，禁止把真实地址、账号或密码填入示例文件。
 
 ## 首次配置

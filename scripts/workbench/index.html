@@ -3,10 +3,33 @@
 <title>zata-ops 运维台</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#22364a;font:15px system-ui}header{display:flex;align-items:center;gap:20px;background:#102e40;color:white;padding:16px 3vw;flex-wrap:wrap}h1{font-size:20px;margin:0 auto 0 0}button,select{font:inherit;padding:8px 13px;border:1px solid #aac0c6;background:white;color:#173e4c;border-radius:7px;cursor:pointer}button[aria-pressed=true]{background:#c8e9e1}iframe{width:100%;height:calc(100vh - 80px);border:0}main{max-width:1000px;margin:30px auto;padding:0 20px}section{background:white;padding:24px;border-radius:14px;border:1px solid #dbe4e8}dt{color:#526979}dd{margin:0;overflow-wrap:anywhere}dl{display:grid;grid-template-columns:7em 1fr;gap:14px}p{color:#536775}nav{display:flex;gap:6px}#notice{margin:0;color:#ceeee8}
+#changes input{font:inherit;padding:8px;border:1px solid #aac0c6;border-radius:7px;max-width:100%}
+#change-list{padding-left:0;list-style:none}
+#change-list li{padding:12px 0;border-top:1px solid #dbe4e8;overflow-wrap:anywhere}
+#change-list small{display:block;color:#526979;margin-top:4px}
+
+:root{--ink:#172e40;--muted:#627487;--line:#dce5eb;--accent:#087c71}body{background:#f3f6f8;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);padding:16px 3vw;gap:14px}header h1{font-size:18px}header button{font-size:13px}button{transition:background .15s,border-color .15s}button:hover{border-color:var(--accent);background:#edf8f5}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #3ba99c;outline-offset:3px}button[aria-pressed=true]{background:#173c47;color:#fff;border-color:#173c47}#notice{color:#087c71}.workspace{max-width:1480px;margin:auto;padding:32px 3vw 60px}.intro{display:flex;justify-content:space-between;align-items:center;gap:20px}.intro h2{font-size:30px;letter-spacing:-1px;margin:10px 0}.intro p{font-size:13px;max-width:850px;line-height:1.7}.eyebrow{font-size:10px;letter-spacing:1.8px;color:#627487;font-weight:700}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0}.metric{border-left:3px solid #a6cfc7;padding:4px 18px}.metric strong{font-size:30px;display:block;letter-spacing:-1px}.metric span{font-size:12px;color:var(--muted)}.map-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:26px 0 10px}.segmented{display:flex;background:#e5ecef;padding:4px;border-radius:10px;gap:3px}.segmented button{border:0;font-size:13px;background:transparent}.segmented button[aria-pressed=true]{background:#fff;color:#173c47;box-shadow:0 1px 4px #173c471a}.search-label{margin-left:auto}input{font:inherit;padding:9px 12px;border:1px solid #c9d7de;border-radius:7px;background:#fff;max-width:100%}.map-toolbar label{font-size:12px;color:var(--muted)}.map-toolbar select{font-size:13px}#map-status{font-size:12px;color:var(--muted);min-height:18px}.map-section{padding:24px;margin:20px 0;background:white;border:1px solid var(--line);border-radius:14px}.section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:20px}.section-heading h3{font-size:17px;margin:0}.section-heading span{font-size:12px;color:var(--muted)}.section-note{font-size:12px;line-height:1.8;margin:0 0 18px;color:var(--muted)}.chain{display:flex;align-items:stretch;gap:0;margin:16px 0;overflow-x:auto;padding:4px 2px 10px}.node{border:1px solid var(--line);border-top:3px solid var(--node-color,#8496a6);background:#fff;border-radius:9px;padding:15px;text-align:left;min-width:0;color:var(--ink);width:100%}.node:hover{background:#f7fbfa;box-shadow:0 4px 16px #143f4210}.node strong{display:block;font-size:14px;line-height:1.5;overflow-wrap:anywhere}.node .node-host{display:block;font-size:11px;color:var(--muted);margin-top:10px;overflow-wrap:anywhere}.node .node-kind{display:block;color:var(--node-color);font-size:10px;margin-bottom:7px;letter-spacing:.5px}.chain .node{flex:1;min-width:150px;max-width:260px}.connector{min-width:85px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#087c71;font-size:10px;text-align:center}.connector:after{content:'⟶';font-size:32px;line-height:1.1}.catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.group-heading{font-size:13px;color:var(--muted);margin:22px 0 12px}.host-header{display:flex;align-items:center;gap:14px;margin-bottom:18px}.host-index{font:600 13px ui-monospace,monospace;border:1px solid var(--line);padding:11px;border-radius:8px;color:var(--accent)}.host-header h3{margin:0 0 4px;font-size:18px}.host-header small{color:var(--muted)}.evidence-row{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:1fr 1fr 2fr;gap:16px;font-size:13px;line-height:1.7}.evidence-row span{color:var(--muted)}.empty{padding:40px;text-align:center;color:var(--muted);border:1px dashed #b5c7cf;border-radius:12px}.original{margin-top:26px;color:var(--muted);font-size:13px}.original summary{cursor:pointer;padding:10px}.original iframe{height:75vh;background:white;margin-top:12px}dialog{border:1px solid var(--line);border-radius:16px;padding:28px;width:min(620px,92vw);max-height:85vh;box-shadow:0 24px 100px #102d4033;color:var(--ink)}dialog::backdrop{background:#102d4066;backdrop-filter:blur(3px)}.dialog-header{display:flex;align-items:center;justify-content:space-between}dialog h2{font-size:24px;overflow-wrap:anywhere}dialog dl{font-size:13px;line-height:1.8;grid-template-columns:6em minmax(0,1fr)}dialog h3{font-size:14px;border-top:1px solid var(--line);padding-top:20px}.relation-detail{font-size:13px;padding:10px;background:#f0f7f5;border-radius:7px;margin:8px 0;line-height:1.8}.muted{color:var(--muted);font-size:12px;line-height:1.7}[hidden]{display:none!important}@media(max-width:700px){.workspace{padding:20px 16px}.intro h2{font-size:24px}.intro{align-items:flex-start}.metrics{grid-template-columns:repeat(2,1fr)}.search-label{margin-left:0}.map-section{padding:16px}.evidence-row{grid-template-columns:1fr}.section-heading{align-items:flex-start;flex-direction:column}.catalog{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))}.chain{flex-direction:column}.chain .node{max-width:none;min-width:0}.connector{padding:8px}.connector:after{content:'↓';font-size:22px}header{gap:10px}header h1{width:100%}}
 </style>
-<header><h1>zata-ops 运维台</h1><nav><button id="top">拓扑图</button><button id="svc">服务详情</button></nav><button id="save">保存当前默认视图</button><span id="notice" role="status"></span></header>
-<iframe id="map" sandbox="allow-scripts" src="/topology" title="已保存的服务器拓扑"></iframe>
+<header><h1>zata-ops 运维台</h1><nav><button id="top">拓扑图</button><button id="svc">服务详情</button><button id="chg">变更历史</button></nav><button id="save">保存当前默认视图</button><span id="notice" role="status"></span></header>
+<div id="map" class="workspace">
+ <div class="intro"><div><span class="eyebrow">INFRASTRUCTURE / 本机私有快照</span><h2>部署与依赖总览</h2><p id="topology-stamp">正在读取拓扑快照…</p></div><button id="reload-map">刷新快照</button></div>
+ <div id="topology-stats" class="metrics"></div>
+ <div class="map-toolbar"><div class="segmented" aria-label="拓扑视图"><button data-mode="relations" aria-pressed="true">关系总览</button><button data-mode="hosts" aria-pressed="false">服务器部署</button><button data-mode="evidence" aria-pressed="false">证据与缺口</button></div><label class="search-label">搜索部署 <input id="node-search" type="search" placeholder="应用、服务器、域名…"></label><label>用途 <select id="category-filter"><option value="">全部用途</option></select></label></div>
+ <p id="map-status" role="status"></p><div id="topology-content"></div>
+ <details class="original"><summary>查看原始快照</summary><iframe sandbox="allow-scripts" title="原始服务器拓扑" data-src="/topology"></iframe></details>
+</div>
+<dialog id="node-dialog" aria-labelledby="node-title"><div class="dialog-header"><span class="eyebrow">DEPLOYMENT DETAILS</span><button id="close-node" aria-label="关闭详情">关闭 ×</button></div><h2 id="node-title"></h2><dl id="node-details"></dl><h3>已记录的直接关系</h3><div id="node-relations"></div><p class="muted">这是登记快照，不代表实时健康状态。</p></dialog>
 <main id="panel" hidden><section><h2>服务详情</h2><label>登记服务 <select id="choice"></select></label> <button id="refresh">刷新清单</button><p id="stamp" role="status"></p><dl id="details"></dl></section></main>
+<main id="changes" hidden>
+ <section>
+  <h2>变更历史</h2>
+  <label>搜索变更 <input id="change-search" type="search" placeholder="服务、软件或字段"></label>
+  <button id="refresh-changes">刷新历史</button>
+  <p id="change-status" role="status"></p>
+  <p>覆盖本机配置库和软件更新清单。远端系统的直接修改需要单独登记或接入审计。</p>
+  <ul id="change-list"></ul>
+ </section>
+</main>
 <script>
 const byId=id=>document.getElementById(id);
 let services=[];
@@ -31,13 +54,264 @@ async function refresh(){
  }catch{byId('stamp').textContent='读取失败。请检查本机加密库后重试。';}
  finally{button.disabled=false;}
 }
-function show(){
- const svc=(location.hash.slice(1)||localStorage.getItem('preferredView'))==='services';
- byId('map').hidden=svc;byId('panel').hidden=!svc;
- byId('svc').setAttribute('aria-pressed',svc);byId('top').setAttribute('aria-pressed',!svc);
- if(svc)refresh();
+const views={topology:['map','top'],services:['panel','svc'],changes:['changes','chg']};
+const actionLabels={baseline:'迁移基线',create:'新增',update:'修改',delete:'删除',rollback:'回滚',restore:'恢复'};
+const kindLabels={server:'服务器',service:'服务',deploy_target:'部署目标',credential:'凭据'};
+let changes=[];
+let activeView='topology';
+
+function displayChanges(){
+ const query=byId('change-search').value.trim().toLowerCase();
+ const list=byId('change-list');
+ list.replaceChildren();
+ for(const change of changes){
+  if(![change.title,change.summary,change.source].join(' ').toLowerCase().includes(query))continue;
+  const row=document.createElement('li');
+  const title=document.createElement('strong');
+  const metadata=document.createElement('small');
+  const summary=document.createElement('div');
+  title.textContent=change.title;
+  metadata.textContent=change.dateLabel+' · '+change.source;
+  summary.textContent=change.summary;
+  row.append(title,metadata,summary);
+  list.append(row);
+ }
+ if(!list.childElementCount){
+  const message=document.createElement('li');
+  message.textContent=query?'找不到匹配的变更':'暂无变更记录';
+  list.append(message);
+ }
 }
-byId('top').onclick=()=>location.hash='topology';byId('svc').onclick=()=>location.hash='services';
-byId('save').onclick=()=>{localStorage.setItem('preferredView',byId('map').hidden?'services':'topology');localStorage.setItem('preferredService',byId('choice').value);byId('notice').textContent='已保存';};
-byId('choice').onchange=displayService;byId('refresh').onclick=refresh;onhashchange=show;show();
+
+async function refreshChanges(){
+ const button=byId('refresh-changes');
+ button.disabled=true;
+ byId('change-status').textContent='正在读取变更历史…';
+ try{
+  const response=await fetch('/changes');
+  if(!response.ok)throw Error();
+  const {configuration,software}=await response.json();
+  const revisionEntries=configuration.revisions.map(revision=>({
+   date:revision.occurred_at,
+   dateLabel:new Date(revision.occurred_at).toLocaleString(),
+   source:'配置库'+(revision.kind?' · '+(kindLabels[revision.kind]||revision.kind):''),
+   title:[actionLabels[revision.action]||revision.action,revision.name].filter(Boolean).join(' · '),
+   summary:[revision.version===null?'':'版本 '+revision.version,...(revision.changed_fields||[])].filter(Boolean).join(' · '),
+  }));
+  const softwareEntries=software.records.map(record=>({
+   date:record.date,
+   dateLabel:record.date+' 核验',
+   source:'软件更新清单 · '+record.file,
+   title:record.name,
+   summary:record.summary,
+  }));
+  changes=[...revisionEntries,...softwareEntries].sort((left,right)=>Date.parse(right.date)-Date.parse(left.date));
+  const statuses={available:'已读取',not_configured:'未配置',unavailable:'读取失败'};
+  byId('change-status').textContent='配置库'+statuses[configuration.status]+' · 软件清单'+statuses[software.status];
+ }catch{
+  changes=[];
+  byId('change-status').textContent='读取失败，请刷新重试。';
+ }finally{
+  displayChanges();
+  button.disabled=false;
+ }
+}
+
+function show(){
+ const requestedView=location.hash.slice(1)||localStorage.getItem('preferredView');
+ activeView=Object.hasOwn(views,requestedView)?requestedView:'topology';
+ for(const [name,[panelId,buttonId]] of Object.entries(views)){
+  byId(panelId).hidden=name!==activeView;
+  byId(buttonId).setAttribute('aria-pressed',name===activeView);
+ }
+ if(activeView==='services')refresh();
+ if(activeView==='changes'&&!byId('refresh-changes').disabled)refreshChanges();
+}
+for(const [name,[,buttonId]] of Object.entries(views)){
+ byId(buttonId).onclick=()=>location.hash=name;
+}
+byId('save').onclick=()=>{localStorage.setItem('preferredView',activeView);if(byId('choice').value)localStorage.setItem('preferredService',byId('choice').value);localStorage.setItem('preferredTopologyMode',topologyMode);byId('notice').textContent='已保存';};
+byId('choice').onchange=displayService;byId('refresh').onclick=refresh;
+byId('change-search').oninput=displayChanges;byId('refresh-changes').onclick=refreshChanges;
+onhashchange=show;show();
+const categories=[
+ {name:'网络入口',pattern:/traefik|反向代理/i,color:'#2879a8'},
+ {name:'数据与存储',pattern:/postgres|mysql|redis|minio|qdrant/i,color:'#ab7435'},
+ {name:'配置与凭据',pattern:/nacos|openbao/i,color:'#7a60ad'},
+ {name:'交付与运维',pattern:/dokploy|runner|monitoring|监控|镜像仓库/i,color:'#607488'},
+ {name:'应用与运行时',pattern:/.*/,color:'#087c71'},
+];
+let topology=null;
+const savedTopologyMode=localStorage.getItem('preferredTopologyMode');
+let topologyMode=['relations','hosts','evidence'].includes(savedTopologyMode)?savedTopologyMode:'relations';
+const textOf=(root,selector)=>root.querySelector(selector)?.textContent.trim()||'';
+function element(tag,className,text){
+ const node=document.createElement(tag);if(className)node.className=className;
+ if(text!==undefined)node.textContent=text;return node;
+}
+function parseTopology(source){
+ const snapshot=new DOMParser().parseFromString(source,'text/html');
+ const hosts=[...snapshot.querySelectorAll('.host-box')].map((box,index)=>({
+  id:index,name:textOf(box,'h3'),caption:textOf(box,'.host-caption'),
+  info:textOf(box,'.host-ip'),apps:[...box.querySelectorAll('.host-app')],
+ }));
+ const drawings=[...snapshot.querySelectorAll('.network-node')];
+ const nodes=drawings.map((drawing,index)=>{
+  const title=textOf(drawing,'title'),name=textOf(drawing,'text');
+  const deploymentId=title.split(' · ')[0];
+  const host=hosts.find(candidate=>candidate.apps.some(app=>textOf(app,'strong')===deploymentId));
+  const app=host?.apps.find(candidate=>textOf(candidate,'strong')===deploymentId);
+  const bounds=drawing.querySelector('rect');
+  if(!bounds)throw Error('unsupported');
+  const rectangle=Object.fromEntries(['x','y','width','height'].map(key=>[key,Number(bounds.getAttribute(key))]));
+  const category=categories.find(candidate=>candidate.pattern.test(name+' '+deploymentId));
+  return {id:index,name,title,deploymentId,host,category,rectangle,deployment:drawing.hasAttribute('data-deployment'),
+   description:app?textOf(app,'p'):title,metadata:app?textOf(app,'span'):textOf(drawing,'.network-note'),
+   endpoint:app?[...app.querySelectorAll('span')].at(-1)?.textContent.trim():'',
+  };
+ });
+ if(!nodes.length||!hosts.length||nodes.filter(node=>node.deployment).length!==hosts.reduce((count,host)=>count+host.apps.length,0)||nodes.some(node=>node.deployment&&!node.host))throw Error('unsupported');
+ function nearest(point){
+  return nodes.map(node=>{
+   const bounds=node.rectangle;
+   const dx=Math.max(bounds.x-point[0],0,point[0]-bounds.x-bounds.width);
+   const dy=Math.max(bounds.y-point[1],0,point[1]-bounds.y-bounds.height);
+   return {node,distance:Math.hypot(dx,dy)};
+  }).filter(match=>match.distance<=20).sort((a,b)=>a.distance-b.distance)[0]?.node;
+ }
+ const labels=[...snapshot.querySelectorAll('.network-links text')];
+ let skipped=0;
+ const edges=[...snapshot.querySelectorAll('.network-edges path')].flatMap((path,index)=>{
+  const commands=path.getAttribute('d')||'';
+  // Only the existing orthogonal snapshot format is supported; other geometry is not guessed.
+  if(/[^MHVL\d\s,.-]/.test(commands)){skipped++;return [];}
+  const steps=[...commands.matchAll(/([MHVL])([\d\s,.-]+)/g)];
+  let start=null,point=[0,0];
+  for(const [,command,coordinates] of steps){
+   const values=coordinates.trim().split(/[\s,]+/).map(Number);
+   if((command==='M'||command==='L')&&values.length===2)point=values;
+   else if(command==='H'&&values.length===1)point=[values[0],point[1]];
+   else if(command==='V'&&values.length===1)point=[point[0],values[0]];
+   else {skipped++;return [];}
+   if(!start)start=[...point];
+  }
+  const from=start&&nearest(start),to=nearest(point);
+  if(!from||!to||from===to){skipped++;return [];}
+  return [{from,to,label:labels[index]?.textContent.trim()||'登记关系'}];
+ });
+ const tables=[...snapshot.querySelectorAll('table')].map(table=>({
+  title:[...table.querySelectorAll('th')].map(cell=>cell.textContent.trim()).join(' / '),
+  rows:[...table.querySelectorAll('tbody tr')].map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent.trim())),
+ }));
+ return {hosts,nodes,edges,skipped,tables,stamp:textOf(snapshot,'.sub'),
+  notes:[...snapshot.querySelectorAll('svg > .network-note')].map(note=>note.textContent.trim()),
+ };
+}
+function matchesNode(node){
+ const query=byId('node-search').value.trim().toLowerCase(),category=byId('category-filter').value;
+ return (!category||node.category.name===category)&&[node.name,node.title,node.host?.name,node.endpoint].join(' ').toLowerCase().includes(query);
+}
+function nodeButton(node){
+ const button=element('button','node');button.type='button';button.style.setProperty('--node-color',node.category.color);
+ button.append(element('span','node-kind',node.deployment?node.category.name:'访问来源'),element('strong','',node.name),element('span','node-host',node.host?.name||'外部节点'));
+ button.onclick=()=>openNode(node);return button;
+}
+function openNode(node){
+ byId('node-title').textContent=node.name;const details=byId('node-details');details.replaceChildren();
+ for(const [label,value] of [['部署标识',node.deployment?node.deploymentId:'外部访问来源'],['服务器',node.host?.name||'不适用'],['用途',node.description||node.name],['运行与端口',node.metadata||'未登记'],['登记入口',node.endpoint||'未登记'],['证据范围','保存的拓扑快照；未进行实时连通性检查']]){
+  details.append(element('dt','',label),element('dd','',value));
+ }
+ const relations=topology.edges.filter(edge=>edge.from===node||edge.to===node);
+ byId('node-relations').replaceChildren(...relations.map(edge=>element('div','relation-detail',`${edge.from.name} → ${edge.to.name} · ${edge.label}`)));
+ if(!relations.length)byId('node-relations').append(element('p','muted','快照未记录直接连线；不能据此判断没有依赖。'));
+ byId('node-dialog').showModal();
+}
+function section(title,subtitle){
+ const panel=element('section','map-section'),heading=element('div','section-heading');
+ heading.append(element('h3','',title),element('span','',subtitle));panel.append(heading);return panel;
+}
+function renderRelations(container,visible){
+ const panel=section('有记录的连接','箭头表示请求或依赖方向');
+ panel.append(element('p','section-note','仅重排原始快照中已有的连线。搜索时保留匹配节点所在的完整链路，便于理解上下游。'));
+ const chains=[],visited=new Set();
+ function walk(node,chain){
+  const next=topology.edges.filter(edge=>edge.from===node&&!chain.includes(edge));
+  if(!next.length){if(chain.length)chains.push(chain);return;}
+  for(const edge of next){visited.add(edge);walk(edge.to,[...chain,edge]);}
+ }
+ const roots=topology.nodes.filter(node=>topology.edges.some(edge=>edge.from===node)&&!topology.edges.some(edge=>edge.to===node));
+ roots.forEach(node=>walk(node,[]));
+ topology.edges.filter(edge=>!visited.has(edge)).forEach(edge=>chains.push([edge]));
+ let count=0;
+ for(const chain of chains){
+  if(!chain.some(edge=>visible.includes(edge.from)||visible.includes(edge.to)))continue;
+  const row=element('div','chain');row.append(nodeButton(chain[0].from));
+  for(const edge of chain)row.append(element('span','connector',edge.label),nodeButton(edge.to));
+  panel.append(row);count++;
+ }
+ if(!count)panel.append(element('p','empty','当前筛选下没有已记录的连接。'));
+ container.append(panel);
+ const catalogPanel=section('全部部署 · 按用途浏览','颜色区分用途；分组不表示调用关系');
+ for(const category of categories){
+  const group=visible.filter(node=>node.deployment&&node.category===category);if(!group.length)continue;
+  catalogPanel.append(element('h4','group-heading',`${category.name} · ${group.length}`));
+  const grid=element('div','catalog');grid.append(...group.map(nodeButton));catalogPanel.append(grid);
+ }
+ if(!visible.some(node=>node.deployment))catalogPanel.append(element('p','empty','没有匹配的部署。请清除搜索或调整用途筛选。'));
+ container.append(catalogPanel);
+}
+function renderHosts(container,visible){
+ for(const host of topology.hosts){
+  const apps=visible.filter(node=>node.host===host);if(!apps.length)continue;
+  const panel=section(host.name,`${apps.length} 个匹配部署 · ${host.caption}`);
+  const info=element('details');info.append(element('summary','','主机登记信息'),element('p','muted',host.info));panel.append(info);
+  const grid=element('div','catalog');grid.append(...apps.map(nodeButton));panel.append(grid);container.append(panel);
+ }
+ if(!container.childElementCount)container.append(element('p','empty','没有匹配的部署。'));
+}
+function renderEvidence(container){
+ const panel=section('证据边界','登记事实与实时状态分别看待');
+ panel.append(element('p','section-note',topology.stamp));
+ topology.notes.forEach(note=>panel.append(element('p','section-note',note)));
+ panel.append(element('p','section-note','用途按部署名称归类，仅用于浏览。历史迁移和待核实关系保留在下方记录中，不作为当前连线。'));
+ if(topology.skipped)panel.append(element('p','section-note',`${topology.skipped} 条连线格式无法识别，请查看原始快照。`));
+ container.append(panel);
+ for(const table of topology.tables){
+  const evidence=section(table.title,'原始快照记录');
+  for(const cells of table.rows){const row=element('div','evidence-row');cells.forEach(cell=>row.append(element('span','',cell)));evidence.append(row);}
+  container.append(evidence);
+ }
+}
+function renderTopology(){
+ if(!topology)return;
+ const visible=topology.nodes.filter(matchesNode),container=byId('topology-content');container.replaceChildren();
+ document.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.mode===topologyMode));
+ const evidenceMode=topologyMode==='evidence';byId('node-search').disabled=evidenceMode;byId('category-filter').disabled=evidenceMode;
+ byId('map-status').textContent=evidenceMode?'证据视图显示完整记录，不应用部署筛选。':`${visible.filter(node=>node.deployment).length} / ${topology.nodes.filter(node=>node.deployment).length} 个部署 · 点击卡片查看端口、入口与关系`;
+ if(topologyMode==='relations')renderRelations(container,visible);
+ else if(topologyMode==='hosts')renderHosts(container,visible);
+ else renderEvidence(container);
+}
+async function loadTopology(){
+ byId('reload-map').disabled=true;
+ try{
+  const response=await fetch('/topology');if(!response.ok)throw Error('unavailable');
+  topology=parseTopology(await response.text());
+  byId('topology-stamp').textContent=topology.stamp;
+  const deployments=topology.nodes.filter(node=>node.deployment);
+  const linked=deployments.filter(node=>topology.edges.some(edge=>edge.from===node||edge.to===node));
+  byId('topology-stats').replaceChildren(...[[topology.hosts.length,'登记服务器'],[deployments.length,'部署实例'],[topology.edges.length,'快照记录的连接'],[deployments.length-linked.length,'未记录直接连线的部署']].map(([count,label])=>{const metric=element('div','metric');metric.append(element('strong','',count),element('span','',label));return metric;}));
+  renderTopology();
+ }catch{
+  topology=null;byId('topology-stats').replaceChildren();byId('topology-content').replaceChildren();
+  byId('topology-stamp').textContent='拓扑快照读取失败或格式暂不支持。';byId('map-status').textContent='可重试，或展开下方原始快照查看。';
+ }finally{byId('reload-map').disabled=false;}
+}
+for(const category of categories)byId('category-filter').add(new Option(category.name,category.name));
+byId('node-search').oninput=renderTopology;byId('category-filter').onchange=renderTopology;
+document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>{topologyMode=button.dataset.mode;renderTopology();});
+byId('close-node').onclick=()=>byId('node-dialog').close();byId('reload-map').onclick=loadTopology;
+document.querySelector('.original').ontoggle=event=>{if(event.target.open){const frame=event.target.querySelector('iframe');if(!frame.src)frame.src=frame.dataset.src;}};
+loadTopology();
+
 </script></html>

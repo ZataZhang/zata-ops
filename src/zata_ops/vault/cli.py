@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime
 from pathlib import Path
 from contextlib import contextmanager
 from urllib.parse import urlsplit
@@ -17,6 +16,7 @@ from zata_ops.private_credentials import validate_private_directory
 from zata_ops.vault.activation import initialize_vault
 from zata_ops.vault.active import MARKER_NAME, has_vault, open_active_vault
 from zata_ops.vault.migration import migrate_directory
+from zata_ops.vault.revisions import HistoryQuery, read_history
 from zata_ops.vault.unlock import VaultError
 from zata_ops.vault.validation import VaultReferenceError
 from zata_ops.vault.writes import WriteRequest, preview_or_apply
@@ -111,76 +111,10 @@ def _history(
     limit: int = typer.Option(50, min=1, max=200),
 ) -> None:
     with _handle_errors(), open_active_vault(private_dir.expanduser()) as database:
-        changes = database.execute(
-            "SELECT c.sequence FROM config_changes c WHERE c.sequence > ? "
-            "AND ((? IS NULL AND ? IS NULL AND c.action = 'restore') OR "
-            "EXISTS (SELECT 1 FROM config_revisions r JOIN config_entries e "
-            "ON e.entry_id = r.entry_id WHERE r.change_id = c.change_id "
-            "AND (? IS NULL OR e.kind = ?) AND (? IS NULL OR e.name = ?))) "
-            "ORDER BY c.sequence LIMIT ?",
-            (after, kind, name, kind, kind, name, name, limit + 1),
-        ).fetchall()
-        events = []
-        for (sequence,) in changes[:limit]:
-            rows = database.execute(
-                "SELECT c.sequence, c.change_id, c.occurred_at, c.actor, c.source, c.action, "
-                "e.kind, e.name, r.version, r.deleted, "
-                "CASE WHEN e.kind != 'credential' THEN r.payload END, "
-                "CASE WHEN e.kind != 'credential' THEN prior.payload END "
-                "FROM config_changes c LEFT JOIN config_revisions r ON r.change_id = c.change_id "
-                "LEFT JOIN config_entries e ON e.entry_id = r.entry_id "
-                "LEFT JOIN config_revisions prior ON prior.entry_id = r.entry_id "
-                "AND prior.version = r.version - 1 WHERE c.sequence = ? "
-                "AND (? IS NULL OR e.kind = ?) AND (? IS NULL OR e.name = ?) "
-                "ORDER BY e.kind, e.name",
-                (sequence, kind, kind, name, name),
-            ).fetchall()
-            for row in rows:
-                event = dict(
-                    zip(
-                        (
-                            "sequence",
-                            "change_id",
-                            "occurred_at",
-                            "actor",
-                            "source",
-                            "action",
-                            "kind",
-                            "name",
-                            "version",
-                            "deleted",
-                        ),
-                        row[:10],
-                    )
-                )
-                event["occurred_at_local"] = (
-                    datetime.fromisoformat(event["occurred_at"])
-                    .astimezone()
-                    .isoformat()
-                )
-                if event["version"] is not None:
-                    event["previous_version"] = event["version"] - 1 or None
-                if event["kind"] == "credential":
-                    event["changed_fields"] = ["credential"]
-                elif event["kind"] is not None:
-                    latest = json.loads(row[10] or "null") or {}
-                    previous = json.loads(row[11] or "null") or {}
-                    event["changed_fields"] = [
-                        field
-                        for field in sorted(latest.keys() | previous.keys())
-                        if latest.get(field) != previous.get(field)
-                    ]
-                events.append(event)
-    typer.echo(
-        json.dumps(
-            {
-                "revisions": events,
-                "next_after": changes[limit - 1][0] if len(changes) > limit else None,
-            },
-            ensure_ascii=False,
-            indent=2,
+        history = read_history(
+            database, HistoryQuery(kind=kind, name=name, after=after, limit=limit)
         )
-    )
+    typer.echo(json.dumps(history, ensure_ascii=False, indent=2))
 
 
 @vault_app.command("access-log")
