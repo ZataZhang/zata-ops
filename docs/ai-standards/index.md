@@ -67,6 +67,10 @@ Agent 修改现有私有配置前必须运行 `just private-backup`，成功后�
 3. 若涉及后端新功能，再读 `docs/architecture/system-design.md`
 4. 若涉及 Playwright，再读 `tests/playwright-e2e/README.md`
 
+## Checks
+
+实现或审查变更时先看[共享 Checks](checks/index.md)和[项目 Checks](../checks/index.md)，只读相关主题。修复并验证缺陷后，按项目索引的共享边界和共享索引的回传流程处理，交付时汇报同步结果。
+
 ## Standards Map
 
 - [Architecture](architecture.md)
