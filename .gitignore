@@ -73,3 +73,8 @@ tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*
 !tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*.verification-plan.md
 !tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*.evidence-report.md
 !tasks/evidence/P1-FEAT-20261126-180503-local-encrypted-config-history/*.verifier-report.md
+
+# KedaCode 本地运行状态
+/.kedacode/
+/.agent-runner/
+/.kc-worktrees/

@@ -9,3 +9,5 @@ Keep `docs/` and `mkdocs.yml` in sync when behavior, configuration, architecture
 `tests/playwright-e2e/` is a standalone TypeScript/Node package that uses `npm`; do not force Python SSA naming conventions onto that subtree.
 
 When a matching file under `.github/instructions/` applies to the current path, follow both this file and the scoped file and avoid conflicts.
+
+For Issues and pull requests, follow `docs/ai-standards/issue-pr.md`.

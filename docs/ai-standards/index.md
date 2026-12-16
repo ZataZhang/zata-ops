@@ -79,6 +79,7 @@ Agent 修改现有私有配置前必须运行 `just private-backup`，成功后�
 - [Comments And Docstrings](comments-docstrings.md)
 - [Documentation](documentation.md)
 - [Testing](testing.md)
+- [Issue 与 PR 提交规范](issue-pr.md)
 - [Tooling](tooling.md)
 
 ## When To Update This Hub

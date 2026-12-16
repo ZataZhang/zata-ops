@@ -1,0 +1,56 @@
+# 本仓库仅覆盖项目相关设置，执行模型由本机 KedaCode 选择。
+[agent_runner.repository]
+id = "zata-ops"
+display_name = "zata-ops"
+enabled = true
+platform = "github"
+
+[agent_runner.git]
+remote = "zata"
+base_branch = "main"
+
+[agent_runner.worktree]
+provision_database = false
+
+[agent_runner.runner]
+max_concurrent_issues = 1
+claim_authors = ["@me"]
+verification_commands = [
+    "git diff --check",
+    "uv run mkdocs build --strict",
+    "just test",
+]
+
+[agent_runner.safety]
+auto_merge = false
+forbidden_path_patterns = [
+    ".env",
+    ".env.*",
+    "secrets/*",
+    "config/private/*",
+    "docker-compose.prod.yml",
+]
+
+[agent_runner.validation]
+enabled = true
+evidence_dir = ".kedacode/evidence"
+branch_prefix = "kc-evidence/"
+
+[agent_runner.pre_push_review]
+enabled = true
+
+[agent_runner.post_pr_supervisor]
+enabled = true
+
+# 使用 .github 中的模板作为生成上下文。
+[agent_runner.generated_content]
+enabled = true
+
+[agent_runner.generated_content.issue_from_prd]
+enabled = true
+
+[agent_runner.generated_content.issue_from_prompt]
+enabled = true
+
+[agent_runner.generated_content.draft_pr]
+enabled = true

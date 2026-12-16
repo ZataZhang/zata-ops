@@ -11,6 +11,7 @@
 @docs/ai-standards/comments-docstrings.md
 @docs/ai-standards/documentation.md
 @docs/ai-standards/testing.md
+@docs/ai-standards/issue-pr.md
 @docs/ai-standards/tooling.md
 
 ## Claude Notes
