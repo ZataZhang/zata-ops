@@ -112,13 +112,13 @@ uv run pre-commit run --show-diff-on-failure
 
 - `just lint --full`：运行 `uv run pre-commit run --all-files --show-diff-on-failure`，通过后写入 `.last_linted_commit`；manual 重复检测 hooks 不属于该模式。
 - `just lint --reuse`：显式运行 manual 重复检测 hooks：`jscpd`、`pylint-duplicate-code`，并补跑 `check-architecture`、`check-guidelines-consistency`、`check-max-file-lines`。
-- `just lint --repo`：本地交付前总入口，串行执行 `just lint --full`、`just lint --reuse`、`just test`、`uv run mkdocs build --strict`，并在最后重新确认 full lint/test 标记。
+- `just lint --repo`：完整仓库检查入口，串行执行 `just lint --full`、`just lint --reuse`、`just test`、`uv run mkdocs build --strict`，并在最后重新确认 full lint/test 标记。
 
 推荐顺序：
 
 1. 本地迭代和提交前频繁运行 `just lint`。
 2. 修改复用边界、架构规则、AI 规范入口或疑似重复逻辑时运行 `just lint --reuse`。
-3. 交付、PRD 归档或合并前运行 `just lint --repo`；如果时间受限，至少运行 `just lint --full` 和相关测试。
+3. 普通本地交付运行 `just test` 和相关专项验证。PRD 归档、合并前或明确要求完整仓库检查时运行 `just lint --repo`。
 
 ## Quality Check Flags
 
