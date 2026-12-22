@@ -194,3 +194,28 @@ Dokploy Provider 使用其配置的 token 读取密钥。应核对当前版本�
 排查 403 时先验证网络入口，再验证身份和授权，最后确认记录存在。只有 HTTP 状态不足以确定 token 到期，账号创建和过期时间应以服务端数据或审计为依据。备份、解封和灾难恢复继续参考 [部署与维护](openbao.md)。
 
 本页依据 OpenBao 2.7.x 官方资料于 2026-11-22 核验。实例状态、账号范围及证据时间以对应私有记录为准。
+
+## macOS 部署令牌到期提醒
+
+用服务端签发时间加实际有效期计算到期时间。以下示例使用虚构的服务名和时间。
+
+```bash
+python3 scripts/diagnostics/token_expiry.py install example-test 2027-01-21T14:20:00+08:00
+launchctl print "gui/$(id -u)/org.zata.ops.token-expiry.example-test"
+```
+
+脚本在当前用户的 LaunchAgents 注册登录和每天本地时间 09:00 的检查。从登记时区的到期日前七个自然日起通过 macOS 通知提醒，到期后继续提醒。需要用户登录、系统 Python 3 和允许脚本通知。脚本只保存服务名和到期时间，不读取密钥或查询服务端。每次轮换成功后用同名和新的到期时间再次执行安装命令。若令牌提前被撤销，仍需通过部署服务的连接测试排查。
+
+停用时执行 `launchctl bootout "gui/$(id -u)/org.zata.ops.token-expiry.example-test"`，再移除 `~/Library/LaunchAgents/org.zata.ops.token-expiry.example-test.plist` 和 `~/Library/Application Support/zata-ops/token-expiry/example-test.py`。
+
+### 周期令牌的监控与轮换
+
+部署机运行共享的 `scripts/shared/secrets/openbao-renew@.service` 和同名 timer。实例名约定为服务名加 `-dokploy`。配置独立的 AppRole、30 天周期、允许自身续期且无显式最大寿命。将令牌以 systemd 加密凭据保存在主机，使用每日定时器续期。切换前先手动启动服务，确认 TTL 足够、目标路径读取成功、Dokploy 连接测试通过。实际部署步骤见模板仓库的 `docs/guides/openbao-deployment-renewal.md`。
+
+使用周期令牌时，从有私有清单的目录运行以下示例。时间参数改为本次签发时间。
+
+```bash
+uv run python scripts/diagnostics/token_expiry.py install example-test 2026-12-22T18:00:00+08:00 --server example-server
+```
+
+同名任务会替换固定到期提醒。Mac 在登录及每日 09:00 通过 SSH 检查定时器、失败状态和最近 36 小时的成功日志。第 90 个自然日起提醒轮换，直到用同一命令重新登记签发时间。提醒不会停止服务。SSH 连接参数保存在提醒脚本同目录的同名 JSON 文件，移除任务时一并删除。电脑离线或通知被关闭时无法及时提醒，服务器仍独立续期。

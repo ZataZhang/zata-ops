@@ -141,6 +141,36 @@ def test_ssh_failure_still_checks_http(inventory_path, monkeypatch):
         ('{"State":"running","Status":"Up 1 hour (unhealthy)"}', "failed"),
         ('{"State":"exited","Status":"Exited"}', "failed"),
         ('{"State":"running","Status":"Up 1 hour (health: starting)"}', "unknown"),
+        *[
+            (
+                json.dumps({"State": "running", "Dependencies": dependencies})
+                + "\n"
+                + json.dumps(
+                    {"State": "exited", "Status": exit_status, "Service": "setup"}
+                ),
+                expected,
+            )
+            for dependencies, exit_status, expected in [
+                (
+                    "db:service_healthy:false,setup:service_completed_successfully:false",
+                    "Exited (0) 1 hour ago",
+                    "passed",
+                ),
+                (
+                    "setup:service_completed_successfully:false",
+                    "Exited (1) 1 hour ago",
+                    "failed",
+                ),
+                ("setup:service_started:false", "Exited (0)", "failed"),
+                (
+                    "setup-other:service_completed_successfully:false",
+                    "Exited (0)",
+                    "failed",
+                ),
+                ("setup:service_completed_successfully:false", "Exited (0x)", "failed"),
+                ("", "Exited (0)", "failed"),
+            ]
+        ],
         ("", "failed"),
         ("not json", "unknown"),
         ('{"State":[]}', "unknown"),
