@@ -44,9 +44,11 @@ SSH 优先使用 `public_ip`，为空时使用 `private_ip`，按照清单的用
 HTTP 仍单独检查。远端 Docker 权限不足、命令缺失或输出不可解析时记为未知，
 不会把采集失败直接解释为应用停止。远端只执行固定的状态查询，应用标识经 shell quoting 传递。
 
-Compose 检查仅证明**实际观察到的容器**在运行：停止的容器或 unhealthy 导致失败，
-健康检查仍在 starting 时记为未知。它不读取 Compose 文件，不知道预期副本数、缺失服务或
-已删除容器；完成后保留的退出态一次性任务也会使检查失败。没有 Docker healthcheck 的
+Compose 通过同一项目内运行中容器的 `com.docker.compose.depends_on` 标签识别一次性任务。
+只有明确声明 `service_completed_successfully` 且对应服务以 0 退出时才计入
+`completed_job_count`，原始退出数仍保留。普通服务退出、任务非零退出或 unhealthy
+会导致检查失败，健康检查仍在 starting 时记为未知。巡检只评价实际观察到的容器，
+不推断预期副本数或已删除容器。没有 Docker healthcheck 的
 running 容器只代表进程运行，不代表业务健康。systemd active 同样不代表业务健康。
 
 HTTP 保留默认 TLS 证书验证与系统代理行为，不附带应用认证，不跟随重定向、不下载响应正文，

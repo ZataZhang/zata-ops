@@ -139,6 +139,24 @@ def _check_ssh(
     )
 
 
+def _completed_dependencies(containers: list[dict]) -> set[str]:
+    """仅信任同一 Compose 项目中运行服务明确要求成功完成的依赖。"""
+    completed = set()
+    for container in containers:
+        if container["State"] != "running":
+            continue
+        for dependency in container.get("Dependencies", "").split(","):
+            fields = dependency.split(":")
+            if (
+                len(fields) == 3
+                and fields[0]
+                and fields[1] == "service_completed_successfully"
+                and fields[2] in {"true", "false"}
+            ):
+                completed.add(fields[0])
+    return completed
+
+
 def _check_runtime(
     options: InspectionOptions, ssh_context: tuple[list[str] | None, CheckObservation]
 ) -> CheckObservation:
@@ -165,7 +183,9 @@ def _check_runtime(
                 "--filter",
                 f"label=com.docker.compose.project={application.deployment_id}",
                 "--format",
-                "{{json .}}",
+                '{"State":{{json .State}},"Status":{{json .Status}},'
+                '"Service":{{json (.Label "com.docker.compose.service")}},'
+                '"Dependencies":{{json (.Label "com.docker.compose.depends_on")}}}',
             ]
         )
     try:
@@ -210,7 +230,10 @@ def _check_runtime(
                 "exited",
                 "dead",
             }
-            or not isinstance(container.get("Status", ""), str)
+            or any(
+                not isinstance(container.get(key, ""), str)
+                for key in ("Status", "Service", "Dependencies")
+            )
             for container in containers
         ):
             raise ValueError("invalid container status")
@@ -222,7 +245,14 @@ def _check_runtime(
     for container in containers:
         container_state = container["State"]
         state_counts[container_state] = state_counts.get(container_state, 0) + 1
-    all_running = all(container["State"] == "running" for container in containers)
+    dependencies = _completed_dependencies(containers)
+    completed_count = sum(
+        container["State"] == "exited"
+        and container.get("Service") in dependencies
+        and bool(re.match(r"^Exited \(0\)(?: |$)", container.get("Status", "")))
+        for container in containers
+    )
+    all_ready = state_counts.get("running", 0) + completed_count == len(containers)
     # A running container may still have a failing Docker healthcheck.
     unhealthy_count = sum(
         "(unhealthy)" in container.get("Status", "") for container in containers
@@ -235,11 +265,18 @@ def _check_runtime(
         "state_counts": state_counts,
         "unhealthy_count": unhealthy_count,
     }
-    if not all_running or unhealthy_count:
+    if completed_count:
+        evidence["completed_job_count"] = completed_count
+    if not all_ready or unhealthy_count:
         return _observation("runtime", "failed", "containers_not_ready", evidence)
     if starting_count:
         return _observation("runtime", "unknown", "healthcheck_starting", evidence)
-    return _observation("runtime", "passed", "observed_containers_running", evidence)
+    reason = (
+        "services_running_jobs_completed"
+        if completed_count
+        else "observed_containers_running"
+    )
+    return _observation("runtime", "passed", reason, evidence)
 
 
 def _check_http(options: InspectionOptions) -> CheckObservation:
