@@ -83,6 +83,6 @@ nav:
       - 命名规范: ai-standards/naming.md
       - 注释与 Docstring: ai-standards/comments-docstrings.md
       - 文档规范: ai-standards/documentation.md
-      - 测试规范: ai-standards/testing.md
+      - 测试规范与耗时分析: ai-standards/testing.md
       - Issue 与 PR 提交规范: ai-standards/issue-pr.md
       - 工具与命令: ai-standards/tooling.md

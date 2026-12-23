@@ -59,6 +59,12 @@
 - `tests/guards/shared/test_test_tiers.py`：覆盖 AST 反向依赖闭包、相对/循环/删除导入、免测/未知分类、基线补拉回退与 Nightly 判定。
 - `tests/guards/shared/test_tier_recipes.py`：守护 `justfile.shared` 共享测试命令参数与空选集/未知影响退出行为。
 
+## 测试耗时与重复分析
+
+- `just test-budget` 运行默认测试集，将结果写入 Git 忽略的 `.test-budget-junit.xml`，并汇总用例数和总耗时。用 `just test-budget .test-budget-junit.xml` 可重新读取报告，无需重跑测试。
+- 未配置 `test-budget.json` 时，本地只显示统计结果。若需强制检查耗时上限，配置 `ceilings.seconds` 后运行 `uv run python scripts/shared/testing/check_test_budget.py --enforce-seconds`。缺少预算或耗时超限时，命令会失败。
+- `just test-debt 10` 用 `jscpd` 扫描 `tests/`，列出重复最多的文件对。若已有 `.test_durations.json`，报告还会按耗时列出慢测试文件。缺少 `jscpd` 时会跳过重复检测，不能据此判断没有重复。
+
 ## Playwright Boundary
 
 `tests/playwright-e2e/` 是**独立的 TypeScript/Node.js 包**。

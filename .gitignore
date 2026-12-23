@@ -54,6 +54,7 @@ site/
 
 # Testing
 coverage/
+.test-budget-junit.xml
 
 # Editor/IDE
 .vscode/
