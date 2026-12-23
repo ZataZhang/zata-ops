@@ -34,15 +34,30 @@
 
 优先使用仓库现有命令：
 
-- `just test`
-- `just test all`
+- `just test`（本地 AST 纯增量测试，见下节「测试分层与本地纯增量」）
+- `just test all`（本地手动全集 `-m ''`，含 slow / real_api / redis；通过后刷新提交标记）
+- `just test-changed`（只跑与当前工作区改动相关的 AST 增量测试，不写提交标记）
 - `uv run pytest ...`
 
 验证架构和规范时，也常用：
 
-- `uv run python hooks/check_architecture.py`
-- `uv run python hooks/check_guidelines_consistency.py`
+- `uv run python hooks/shared/check_architecture.py`
+- `uv run python hooks/shared/check_guidelines_consistency.py`
 - `uv run mkdocs build`
+
+## 测试分层与本地纯增量
+
+本地 `just test` 与 `just test-changed` 共用 `scripts/shared/testing/test_tiers.py`（`classify_change_paths`）的 AST 反向依赖选集内核（策略版本 `ast-incremental-v2`）：用 Python 标准库 `ast` 扫描 `src/`、`tests/`、`scripts/`、`hooks/` 的静态 `import` / `from ... import` 反向依赖图，从工作区相对 `HEAD` 的变更路径做传递闭包，单次 pytest 批次执行命中的关联测试文件。
+
+- **明确免测（`skip`）**：文档/图片等 `TEST_EXCLUDED_SUFFIX_PATTERN` 后缀、`mkdocs.yml` 仅改顶层 `nav`、或命中前端专项正则（`TEST_TIERS_FRONTEND_PATTERNS` 或默认前端路径规则）且无其他非免测改动时跳过 pytest；`just test` 在 lint 通过后写入带原因的提交标记。
+- **可映射增量（`incremental`）**：直接改动的 `tests/**/test_*.py`、源码与测试辅助 `.py` 的 AST 反向依赖传递闭包、子目录 `tests/<subpkg>/conftest.py`、`alembic/`、`justfile*` / `.kedacode.toml` / `.github/workflows/`、`hooks/` 与 `scripts/` 的对应守卫测试。
+- **未知影响（`full`）**：全局 Python 运行时配置（`tests/conftest.py`、`pytest.ini`、`pyproject.toml`、`uv.lock`、`.pre-commit-config.yaml`）、变更文件语法错误或无任何测试映射的新模块。本地 `just test` 不隐式回退固定核心名单：仓库存在 `tests/guards/` 守卫测试时运行守卫兜底并写入标记（第 5 行记录 `guards-fallback`）；无守卫测试时退出码 **2** 并提示执行 `just test all`。`just test-changed` 遇到未知影响直接退出码 **2** 并提示 `just test all`。
+- **本地标记与快路径**：`.last_tested_commit` 前三行保持分支、HEAD、有效 test tree（与 `check-test-flag` 兼容），第 4 行绑定策略版本（`ast-incremental-v2`），第 5 行记录本次运行模式（`incremental` / `skip` / `guards-fallback` / `full` / `real`）。同树且策略版本一致时本地 `just test` 走快路径跳过 pytest；设置 `CI` 环境变量时禁用快路径并切回 `-v`。
+
+守卫测试位于 `tests/guards/shared/`：
+
+- `tests/guards/shared/test_test_tiers.py`：覆盖 AST 反向依赖闭包、相对/循环/删除导入、免测/未知分类、基线补拉回退与 Nightly 判定。
+- `tests/guards/shared/test_tier_recipes.py`：守护 `justfile.shared` 共享测试命令参数与空选集/未知影响退出行为。
 
 ## Playwright Boundary
 
