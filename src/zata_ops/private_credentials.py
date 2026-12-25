@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from contextlib import nullcontext
+import getpass
 import os
 import re
 import subprocess
+import sys
 import tempfile
+import warnings
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -276,3 +279,53 @@ def _write_vault_credential(directory: Path, name: str, value: str | None) -> No
             source="secret",
             action="delete" if value is None else "set",
         )
+
+
+def read_hidden_secret(prompt: str) -> str:
+    """Read a secret without falling back to echoed input.
+
+    Args:
+        prompt: Explanation displayed before hidden input.
+
+    Returns:
+        User-entered value.
+
+    Raises:
+        ValueError: Input is not an interactive terminal.
+        getpass.GetPassWarning: Hidden input is unavailable.
+    """
+    if not sys.stdin.isatty():
+        raise ValueError("hidden input requires a terminal")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        return getpass.getpass(prompt)
+
+
+def local_credential(directory: Path, name: str) -> str:
+    """Resolve one local secret and record vault delivery without exporting it.
+
+    Args:
+        directory: Selected local private directory.
+        name: Exact reference from the local inventory.
+
+    Returns:
+        The selected credential for use inside a trusted command.
+    """
+    from zata_ops.vault.access import audited_credential
+    from zata_ops.vault.active import has_vault, open_active_vault, private_operation
+
+    if not SECRET_NAME.fullmatch(name):
+        raise ValueError("invalid credential reference")
+    with private_operation(directory):
+        if has_vault(directory):
+            with open_active_vault(directory) as database:
+                with audited_credential(database, name, action="database") as value:
+                    return value
+        validate_private_directory(directory)
+        values = dotenv_values(
+            directory / "secrets.env", interpolate=False, encoding="utf-8"
+        )
+        selected = values.get(name)
+        if not selected:
+            raise ValueError("missing credential")
+        return selected

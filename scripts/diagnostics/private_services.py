@@ -146,12 +146,14 @@ def add_service(private_dir: Path, inventory: ServicesConfig) -> None:
     if input("保存此服务及凭据关联？[y/N]：").strip().lower() != "y":
         print("已取消，未保存。")
         return
+    from zata_ops.db._access import database_aliases
     from zata_ops.vault.validation import register_service_in_vault
 
     with private_operation(private_dir):
         active_marker = activation_marker(private_dir)
         if active_marker != initial_activation:
             raise ValueError("storage changed during service registration; retry")
+        database_aliases(private_dir, [service])
         if active_marker is not None:
             register_service_in_vault(
                 private_dir, service, password if not existing_reference else None

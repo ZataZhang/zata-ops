@@ -244,6 +244,13 @@ def _write_services_config(service_path: Path, services_config: ServicesConfig) 
     if has_vault(service_path.parent):
         raise ValueError("use vault service write commands")
     validated_services_config = ServicesConfig.model_validate(services_config)
+    write_private_metadata(
+        service_path, serialize_services_config(validated_services_config)
+    )
+
+
+def write_private_metadata(service_path: Path, text: str) -> None:
+    """Atomically replace private UTF-8 metadata under the caller's directory lock."""
     temporary_descriptor, temporary_name = tempfile.mkstemp(
         prefix=".services-", dir=service_path.parent
     )
@@ -252,7 +259,7 @@ def _write_services_config(service_path: Path, services_config: ServicesConfig) 
         with os.fdopen(
             temporary_descriptor, "w", encoding="utf-8", closefd=True
         ) as metadata_file:
-            metadata_file.write(serialize_services_config(validated_services_config))
+            metadata_file.write(text)
         temporary_path.chmod(0o600)
         temporary_path.replace(service_path)
     finally:

@@ -11,6 +11,8 @@ import typer
 
 from zata_ops import __version__
 from zata_ops.config import DEFAULT_PRIVATE_DIR, PRIVATE_DIR_ENV
+from zata_ops.db._access import LocalDatabase, database_aliases
+from zata_ops.db._alias_cli import alias_app
 from zata_ops.inventory import load_inventory
 from zata_ops.openbao import OpenBaoError
 from zata_ops.private_credentials import credential_status
@@ -29,6 +31,9 @@ PrivateDirOption = Annotated[
 service_app = typer.Typer(no_args_is_help=True, add_completion=False)
 local_app = typer.Typer()
 service_app.command("run")(run_service)
+service_app.add_typer(
+    alias_app, name="alias", help="Manage local database URL aliases."
+)
 
 
 def _emit_report(
@@ -98,6 +103,27 @@ def _query_service_registry(
             if name is None or service_entry.name == name
         ]
         configured_credentials = credential_status(selected_directory / "secrets.env")
+        aliases = database_aliases(selected_directory, registry.services)
+        alias_summaries = []
+        for alias, reference in aliases.items():
+            if name is not None and alias != name:
+                continue
+            summary_fields = {
+                "name": alias,
+                "type": "database_url",
+                "password_env": reference,
+                "password_configured": configured_credentials.get(reference, False),
+            }
+            if name is not None and summary_fields["password_configured"]:
+                endpoint = LocalDatabase.resolve(selected_directory, name).connection
+                summary_fields.update(
+                    type=endpoint.engine,
+                    host=endpoint.host,
+                    port=endpoint.port,
+                    database=endpoint.database,
+                    username=endpoint.username,
+                )
+            alias_summaries.append(summary_fields)
     except (OSError, ValueError):
         _emit_report(
             operation,
@@ -105,12 +131,14 @@ def _query_service_registry(
             exit_code=2,
         )
         return
-    if name is not None and not selected_services:
+    if name is not None and not selected_services and not alias_summaries:
         _emit_report(
             operation, {"status": "error", "reason": "service_not_found"}, exit_code=1
         )
         return
-    summaries = summarize_services(selected_services, configured_credentials)
+    summaries = (
+        summarize_services(selected_services, configured_credentials) + alias_summaries
+    )
     _emit_report(operation, {"status": "ok", "services": summaries})
 
 
