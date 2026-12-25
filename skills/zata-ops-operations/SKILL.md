@@ -17,6 +17,7 @@ description: 使用 zata-ops 处理服务部署与登记、服务器与应用巡
 | Nacos | [部署](../../docs/guides/nacos.md)、[配置读取与注入](../../docs/guides/nacos-env.md) | 确认实例和配置标识。需要确认可读性时优先列配置变量名，按指南将值注入目标进程。 |
 | OpenBao | [部署与初始化](../../docs/guides/openbao.md)、[日常使用与登录](../../docs/guides/openbao-usage.md)、[FreshAI 开发者开通](../../docs/guides/openbao-developer-onboarding.md) | 新建实例同时查阅部署后的登记与交付。按部署指南配置运维与应用身份，并核验初始 root token 的处置状态。个人账号按指南登录、续期和退出，服务身份按 AppRole 指南操作。FreshAI 开发者首次开通走专项流程。 |
 | OpenSandbox | [私有运维配置](../../docs/guides/private-inventory.md)、[OpenSandbox 部署与验证](../../docs/guides/opensandbox.md) | 用私有清单定位远程入口，先核验健康检查，再用调用方现有凭据验证认证。先查调用方从哪里注入凭据，再查该处字段是否存在。按部署指南运行固定 smoke，核验命令、文件和清理。 |
+| 数据库查询、连接诊断与本机换密 | [按服务名查询数据库](../../docs/guides/database-query.md) | 先用 `zata-ops service list/show` 定位名称，连接串别名用 `service alias list/add/set/rename/remove`，参数只填凭据名。优先使用 `service test/diagnose`、`db tables/query`，导出用 `--excel` 并检查 truncated。更换本机凭据用 `service update <名称> --credentials --table <表>`，由用户在终端隐藏输入。 |
 | 服务账号与登录入口 | [服务与凭据管理](../../docs/guides/private-secrets.md)、[Keycloak 统一登录](../../docs/guides/keycloak.md) | 在 zata-ops 仓库用 `just service-list` 或 `just service-show <名称>` 查登记入口和凭据配置状态。按服务指南登录或注入凭据，报告实际核验结果。 |
 | SSH 本地/远端转发 | `docs/guides/tunnel.md`、`src/zata_ops/tunnel/cli.py` | `tunnel open <name> -- ssh ...` 后台启动；`list/status/close` 管理。认证、转发和重连由系统 `ssh` 负责。 |
 | PostgreSQL 跨机迁移 | [数据库迁移](references/database-migration.md)、`src/zata_ops/db/cli.py` | 区分复制快照与应用切换，核对目标库和持续写入。 |

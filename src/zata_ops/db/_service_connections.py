@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -24,7 +24,7 @@ class DatabaseServiceConnection:
     port: int
     database: str
     username: str
-    password: str
+    password: str = field(repr=False)
     password_env: str
 
 
@@ -141,9 +141,20 @@ def _find_database_service_record(
 ) -> ServiceConfig:
     """Find and validate the public metadata shared by database commands."""
     services_config = load_services(private_dir / "services.toml")
+    return find_database_service_record(
+        services_config.services, service_name, expected_engine
+    )
+
+
+def find_database_service_record(
+    records: list[ServiceConfig],
+    service_name: str,
+    expected_engine: DatabaseEngine | None = None,
+) -> ServiceConfig:
+    """Validate a named database endpoint in an already loaded registry."""
     matching_services = [
         service_record
-        for service_record in services_config.services
+        for service_record in records
         if service_record.name == service_name
     ]
     if not matching_services:

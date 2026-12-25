@@ -58,7 +58,7 @@
 涉及 Swarm 的入口/算力分离、隧道出口、换算力节点或入口节点时，先读
 `docs/guides/swarm-production.md`。
 
-`just service-*` 是现有管理入口，`zata-ops --help` 目前没有统一的私有资产管理命令。清单描述登记信息；用户询问服务此刻是否可用时，需要另做实时检查并说明核验时间。
+数据库优先用 `zata-ops service list/show/alias/test/diagnose/update` 和 `zata-ops db tables/query`，完整连接串别名及 Excel 导出见 `docs/guides/database-query.md`。清单描述登记信息；用户询问服务此刻是否可用时，需要另做实时检查并说明核验时间。
 
 ## Critical Summary
 

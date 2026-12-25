@@ -15,6 +15,7 @@ from zata_ops import __version__
 from zata_ops.app import cli as application_cli
 from zata_ops.audit_archive import archive_command
 from zata_ops.db import cli as db_cli
+from zata_ops.db._query_cli import register_database_tools
 from zata_ops.deploy import cli as deploy_cli
 from zata_ops.env import cli as env_cli
 from zata_ops.local_cli import local_app, service_app
@@ -37,6 +38,8 @@ app: typer.Typer = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+
+register_database_tools(service_app, db_cli.app)
 
 audit_app = typer.Typer(no_args_is_help=True, add_completion=False)
 audit_app.command("archive")(archive_command)

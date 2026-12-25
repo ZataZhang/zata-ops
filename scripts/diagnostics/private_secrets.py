@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import argparse
-import os
 import getpass
+import os
 import sys
-import warnings
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -14,36 +13,19 @@ from dotenv import dotenv_values
 
 from zata_ops.credential_execution import (
     ExecutionOptions,
-    redact_output as redact_output,
     run_with_environment,
+)
+from zata_ops.credential_execution import (
+    redact_output as redact_output,
 )
 from zata_ops.private_credentials import (
     SECRET_NAME,
     credential_status,
     credential_write_state,
+    read_hidden_secret,
     store_secret,
     validate_private_directory,
 )
-
-
-def read_hidden_secret(prompt: str) -> str:
-    """Read a secret without falling back to echoed input.
-
-    Args:
-        prompt: Explanation displayed before hidden input.
-
-    Returns:
-        User-entered value.
-
-    Raises:
-        ValueError: Input is not an interactive terminal.
-        getpass.GetPassWarning: Hidden input is unavailable.
-    """
-    if not sys.stdin.isatty():
-        raise ValueError("hidden input requires a terminal")
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        return getpass.getpass(prompt)
 
 
 def run_with_credentials(
