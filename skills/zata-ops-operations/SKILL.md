@@ -30,6 +30,10 @@ description: 使用 zata-ops 处理服务部署与登记、服务器与应用巡
 
 GitHub Actions runner 主机安装和工作流调度适配用 `github-self-hosted-runner` skill；应用发布流程用 `github-vps-deploy` skill；应用日志和指标接入用 `container-observability-onboard` skill；已接入日志的集中查询用 `log-query` skill。不要把这些专项流程复制到本 skill。
 
+## 新应用配置
+
+按[新应用的配置与密钥](../../docs/guides/openbao-usage.md#app-runtime-secrets)开通。每个应用、每个环境使用独立 Nacos Namespace 和只读账号。OpenBao 默认使用一条 `kv/<环境>/<应用>/runtime`，含 `NACOS_PASSWORD`，字段与环境变量同名大写。仅在权限或独立轮换、回滚需要时拆分。已有应用保留原布局，局部更新用 `kv patch`。验证实际读取和跨环境隔离。
+
 ## OpenBao 403 排查
 
 1. 用调用方实际采用的代理或直连路径请求 `/v1/sys/health`。健康入口返回 `403` 时，先核对出口 IP、代理和入口白名单，或用已登记的 SSH 隧道和 CA 证书复测。

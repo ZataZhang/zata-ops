@@ -6,6 +6,8 @@
 
 ## 先确定加载顺序与变更范围
 
+首次接入按[新应用的配置与密钥](openbao-usage.md#app-runtime-secrets)规划独立 Namespace 和单条 runtime 记录。已有应用先核对实际读取身份、路径、字段映射和部署引用，保留原有授权边界。合并或拆分记录需单独安排切换与回滚。
+
 ```text
 可信发布流程 → OpenBao 应用读取身份 → 业务密钥与 Nacos 读取密码
     → 部署平台生成环境文件 → Compose 创建应用容器

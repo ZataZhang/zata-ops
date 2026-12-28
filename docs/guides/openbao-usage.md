@@ -80,6 +80,23 @@ bao token renew -format=json | jq '.auth | {lease_duration, renewable}'
 
 结束当前身份的访问时，可以执行 `bao token revoke -self` 撤销当前 token。撤销后再次访问需要重新登录，关联租约和子 token 也可能受影响。[Token API](https://openbao.org/docs/api/auth/token/)
 
+<a id="app-runtime-secrets"></a>
+
+## 新应用的配置与密钥
+
+新应用按应用和环境分别开通。下表以 `example-app` 的开发环境为例，测试和生产环境分别替换为 `test` 和 `prod`，使用各自的凭据与读取策略。
+
+| 对象 | 默认约定 | 开发环境示例 |
+| --- | --- | --- |
+| Nacos 普通配置 | 独立 Namespace ID `<应用>-<环境>`，应用专用 Group 和 Data ID | `example-app-dev` / `EXAMPLE_APP` / `example-app-runtime.json` |
+| Nacos 应用账号 | 只读该环境的目标文档 | `example-app-dev-reader` |
+| OpenBao KV v2 | 同一授权范围内的密钥共用 `kv/<环境>/<应用>/runtime`，字段与环境变量同名大写 | `kv/dev/example-app/runtime` 中的 `NACOS_PASSWORD`、`DATABASE_URL`、`MODEL_API_KEY` |
+| 启动参数 | 地址、配置标识和只读用户名由本地或部署平台提供，密码从对应环境的 runtime 注入 | `NACOS_USERNAME=example-app-dev-reader` |
+
+默认无需单建 `nacos` 记录。不同消费者需要不同字段权限、密钥必须独立轮换或回滚时再拆分。已有应用沿用现有路径、字段名及部署引用，迁移时按[生产配置迁移流程](configuration-secrets-migration.md)单独核验。
+
+开通后用应用身份验证目标文档可读、其他环境不可读，并通过实际启动入口核对注入结果。只记录字段名和验证状态。
+
 ## 权限如何划分
 
 策略默认拒绝，按 API 路径和操作授权。下面是一个虚构应用的开发只读策略。
@@ -156,7 +173,7 @@ bao kv get -mount=kv dev/example-app/runtime
 bao kv metadata get -mount=kv dev/example-app/runtime
 ```
 
-更新前确认环境和当前版本。`kv put` 写入整条记录，遗漏的字段会从新版本中消失；`kv patch` 用于保留其他字段的局部修改。准备好的私有 JSON 文件可以经 stdin 提交，实际值避免直接放在命令参数中。
+更新前确认环境和当前版本。回滚会恢复整条记录，单个字段需要恢复时用 `kv patch` 只恢复该字段。`kv put` 写入整条记录，遗漏的字段会从新版本中消失；`kv patch` 用于保留其他字段的局部修改。准备好的私有 JSON 文件可以经 stdin 提交，实际值避免直接放在命令参数中。
 
 ```bash
 bao kv patch -mount=kv dev/example-app/runtime - < '<PRIVATE_PATCH_JSON>'
