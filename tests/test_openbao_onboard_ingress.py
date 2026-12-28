@@ -92,3 +92,15 @@ def test_route_installer_checks_current_revision(ingress_module, tmp_path):
     rejected = subprocess.run(command, input=original, check=False, timeout=10)
     assert rejected.returncode == 3
     assert live_path.read_bytes() == updated
+
+
+def test_personal_token_limits(monkeypatch):
+    """新开发身份每次可用七天，两项最大寿命均为三十天。"""
+    monkeypatch.syspath_prepend(str(SCRIPT_DIR))
+    import onboard_account
+
+    assert onboard_account.DEV_TOKEN_LIMITS == {
+        "token_ttl": 604800,
+        "token_max_ttl": 2592000,
+        "token_explicit_max_ttl": 2592000,
+    }

@@ -67,7 +67,7 @@ just run
 | `token_explicit_max_ttl` | 签发时编码到 token 的硬性最大时长 |
 | `renewable` | 当前 token 是否允许续期 |
 
-例如 TTL 为一天、最大有效期为七天，使用者需要在到期前续期才能继续使用，到达最大时长后重新登录。只有配置 TTL 不会自动续期。已经过期的 token 需要通过登录换新。[Token 生命周期](https://openbao.org/docs/concepts/tokens/)
+例如 FreshAI 个人开发账号 TTL 为 7 天、最大有效期为 30 天，使用者需要在到期前续期才能继续使用，到达最大时长后重新登录。只有配置 TTL 不会自动续期。已经过期的 token 需要通过登录换新。[Token 生命周期](https://openbao.org/docs/concepts/tokens/)
 
 以下命令只显示状态字段。完整的 `bao token lookup` 输出可能包含 token 本身，分享诊断时应筛选输出。
 
