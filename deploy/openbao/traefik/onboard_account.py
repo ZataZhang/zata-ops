@@ -14,8 +14,14 @@ from pathlib import Path
 
 READ_POLICY = "app-freshai-dev-read"
 DEVELOPMENT_PATH = "kv/data/dev/freshai/runtime"
-TOKEN_TTL = 24 * 60 * 60
-MAX_TOKEN_TTL = 7 * TOKEN_TTL
+DAY_SECONDS = 24 * 60 * 60
+TOKEN_TTL = 7 * DAY_SECONDS
+MAX_TOKEN_TTL = 30 * DAY_SECONDS
+DEV_TOKEN_LIMITS = {
+    "token_ttl": TOKEN_TTL,
+    "token_max_ttl": MAX_TOKEN_TTL,
+    "token_explicit_max_ttl": MAX_TOKEN_TTL,
+}
 
 
 class _BaoError(RuntimeError):
@@ -199,9 +205,7 @@ class UserpassAccount:
                     fields={
                         "password": password,
                         "token_policies": [READ_POLICY],
-                        "token_ttl": TOKEN_TTL,
-                        "token_max_ttl": MAX_TOKEN_TTL,
-                        "token_explicit_max_ttl": MAX_TOKEN_TTL,
+                        **DEV_TOKEN_LIMITS,
                     },
                 )
                 account_settings = provisioner.read(user_path)
@@ -211,10 +215,9 @@ class UserpassAccount:
                 raise RuntimeError(
                     "Username already exists without a local password archive."
                 )
-            if (
-                account_settings["token_policies"] != [READ_POLICY]
-                or account_settings["token_ttl"] != TOKEN_TTL
-                or account_settings["token_explicit_max_ttl"] != MAX_TOKEN_TTL
+            if account_settings["token_policies"] != [READ_POLICY] or any(
+                account_settings[key] != limit
+                for key, limit in DEV_TOKEN_LIMITS.items()
             ):
                 raise RuntimeError(
                     "Account policy or token lifetime differs from the expected settings."
@@ -234,6 +237,14 @@ class UserpassAccount:
                 READ_POLICY,
             } or token_details.get("identity_policies"):
                 raise RuntimeError("The account has unexpected effective policies.")
+            if (
+                token_details["creation_ttl"] != TOKEN_TTL
+                or token_details["explicit_max_ttl"] != MAX_TOKEN_TTL
+                or not token_details["renewable"]
+            ):
+                raise RuntimeError(
+                    "Effective development token lifetime differs from policy."
+                )
             personal.call(["read", "-field=metadata", DEVELOPMENT_PATH])
             for stage in ("test", "prod"):
                 try:
