@@ -28,7 +28,7 @@ description: 使用 zata-ops 处理服务部署与登记、服务器与应用巡
 | 容器或 systemd 日志 | `src/zata_ops/logs/cli.py` | `logs tail/search` 可先用 `--dry-run` 确认命令；输出可能含业务敏感信息。已接入 Loki 的服务器优先用 `log-query` skill 经 HTTPS 只读查询，不需要 SSH。 |
 | 终端状态面板 | `src/zata_ops/observability/cli.py` | 当前 `dashboard` 使用模拟数据，不能当作真实健康检查。 |
 
-GitHub Actions runner 主机安装和工作流调度适配用 `github-self-hosted-runner` skill；应用发布流程用 `github-vps-deploy` skill；应用日志和指标接入用 `container-observability-onboard` skill；已接入日志的集中查询用 `log-query` skill。不要把这些专项流程复制到本 skill。
+GitHub Actions runner 主机安装和工作流调度适配用 `github-self-hosted-runner` skill；应用发布流程用 `github-vps-deploy` skill；部署事件查看与按镜像 tag 回滚用 `agent-deploy` skill（[../agent-deploy/SKILL.md](../agent-deploy/SKILL.md)）；应用日志和指标接入用 `container-observability-onboard` skill（[../container-observability-onboard/SKILL.md](../container-observability-onboard/SKILL.md)）；已接入日志的集中查询用 `log-query` skill；服务器拓扑图生成用 `server-topology-html` skill（[../server-topology-html/SKILL.md](../server-topology-html/SKILL.md)）。不要把这些专项流程复制到本 skill。
 
 ## 新应用配置
 
